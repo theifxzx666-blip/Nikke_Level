@@ -62,7 +62,7 @@
   function daysToTarget(shortage, daily) {
     var days = {};
     RESOURCES.forEach(function (r) {
-      days[r] = (daily[r] || 0.0) > 0 ? shortage[r] / daily[r] : Infinity;
+      days[r] = shortage[r] <= 0 ? 0 : ((daily[r] || 0) > 0 ? shortage[r] / daily[r] : Infinity);
     });
     var bottleneck = RESOURCES.reduce(function (mx, r) { return days[r] > days[mx] ? r : mx; }, RESOURCES[0]);
     return { days_by_resource: days, days: days[bottleneck], bottleneck: bottleneck };
@@ -105,38 +105,97 @@
     result.daily_income = daily; result.uses_boxes = false;
     result.event_resources = evRes || C.zeroRes();
     var start = new Date(snapshot.recorded_at.getTime());
-    result.estimated_at = C.isoMinutes(new Date(start.getTime() + result.days * 86400000));
+    var estimated = new Date(start.getTime() + result.days * 86400000);
+    result.estimated_at = isFinite(estimated.getTime()) ? C.isoMinutes(estimated) : null;
     return result;
   }
 
-  function immediateLevels(snapshot, includeFixed, includeSelectable, incomePerHour) {
-    incomePerHour = incomePerHour || snapshot.income_per_hour;
-    var resources = addRes(snapshot.bare_resources, snapshot.stage_clear_resources || {});
-    var fixed = includeFixed ? B.fixedBoxResources(snapshot, incomePerHour) : C.zeroRes();
-    resources = addRes(resources, fixed);
+  function boxRewards(hours, units, income) {
+    var rewards = C.zeroRes();
+    RESOURCES.forEach(function (r) {
+      var value = hours[r] * (income[r] || 0);
+      rewards[r] = Math.floor(value + Math.min(1e-9, Math.abs(value) * Number.EPSILON)) + units[r];
+    });
+    return rewards;
+  }
+
+  function fixedHoursOf(fixedBoxes) {
+    // 单位速率下，固定小时箱折算值就是未取整损失的总小时数。
+    return B.fixedBoxResources({ fixed_boxes: fixedBoxes }, { credit: 1, battle_data: 1, core_dust: 1 });
+  }
+
+  /* 单资源上界：假设方舟等自选箱可以同时给三种资源各自最优的奖励，实际可达等级仍由分配方案决定。 */
+  function boxResourcesOf(snapshot, income, fixedOnly) {
+    var hours = fixedHoursOf(snapshot.fixed_boxes);
+    var units = C.zeroRes();
+    if (!fixedOnly) {
+      (snapshot.selectable_boxes || []).forEach(function (box) {
+        if (!(box.quantity > 0)) return;
+        RESOURCES.forEach(function (r) {
+          var best = 0, bestHours = 0, bestUnits = 0;
+          (box.options || []).forEach(function (opt) {
+            var amount = (opt.rewards && opt.rewards[r]) || 0;
+            var value = opt.mode === "units" ? amount : amount * (income[r] || 0);
+            if (value > best) {
+              best = value;
+              bestHours = opt.mode === "units" ? 0 : amount;
+              bestUnits = opt.mode === "units" ? amount : 0;
+            }
+          });
+          hours[r] += bestHours * box.quantity;
+          units[r] += bestUnits * box.quantity;
+        });
+      });
+    }
+    return boxRewards(hours, units, income);
+  }
+
+  function solveBoxPlan(snapshot, base, steps, income) {
+    var needed = C.costForLevels(snapshot, snapshot.current_sync_level, steps);
+    var solverBase = Object.assign({}, base);
+    // 裸资源可能含小数，但箱奖励为整数；求解时把正缺口向上取整，避免小数小时奖励虚报达标。
+    RESOURCES.forEach(function (r) {
+      var gap = needed[r] - base[r];
+      if (gap > 0) solverBase[r] = needed[r] - Math.ceil(gap - 1e-9);
+    });
+    var plan = B.optimizeSelectableForTarget(snapshot, solverBase, steps, income);
+    plan.fixed = boxResourcesOf(snapshot, income, true);
+    if (plan.error) return plan;
+    var hours = fixedHoursOf(plan.fixed_used), units = C.zeroRes();
+    var rows = (plan.selectable || []).slice();
+    (snapshot.selectable_boxes || []).forEach(function (box) {
+      if (!(box.quantity > 0)) return;
+      var index = rows.findIndex(function (entry) { return entry.name === box.name; });
+      if (index < 0) return;
+      var used = rows.splice(index, 1)[0];
+      (box.options || []).forEach(function (opt) {
+        var count = (used.choices && used.choices[opt.label]) || 0;
+        var into = opt.mode === "units" ? units : hours;
+        if (count) RESOURCES.forEach(function (r) { into[r] += ((opt.rewards && opt.rewards[r]) || 0) * count; });
+      });
+    });
+    var available = addRes(base, boxRewards(hours, units, income));
+    RESOURCES.forEach(function (r) { plan.remaining_shortage[r] = Math.max(0, needed[r] - available[r]); });
+    plan.feasible = RESOURCES.every(function (r) { return plan.remaining_shortage[r] <= 1e-9; });
+    return plan;
+  }
+
+  function levelsFrom(snapshot, base, includeFixed, includeSelectable, income) {
+    var boxSnapshot = includeFixed ? snapshot : Object.assign({}, snapshot, { fixed_boxes: {} });
+    var fixed = includeFixed ? boxResourcesOf(snapshot, income, true) : C.zeroRes();
+    var resources = addRes(base, fixed);
     var steps = C.affordableLevels(resources, snapshot, snapshot.current_sync_level);
     var result = { level: snapshot.current_sync_level + steps, steps: steps, resources_before_selectable: resources, fixed: fixed, selectable: null };
     if (includeSelectable) {
-      // 二分上界：按「所有自选箱各自取最优单资源价值」的松弛估计动态确定，
-      // 松弛值 ≥ 真实最优，避免箱量很大时被固定 +60 截断（此前 high = steps + 60 是硬上限）
-      var pool = { credit: resources.credit, battle_data: resources.battle_data, core_dust: resources.core_dust };
-      (snapshot.selectable_boxes || []).forEach(function (b) {
-        if (!b.options || !b.options.length) return;
-        RESOURCES.forEach(function (r) {
-          var best = 0;
-          b.options.forEach(function (opt) {
-            var v = (opt.rewards && opt.rewards[r]) || 0;
-            best = Math.max(best, opt.mode === "units" ? v : v * (incomePerHour[r] || 0));
-          });
-          pool[r] += best * b.quantity;
-        });
-      });
-      var low = steps + 1, high = Math.max(steps + 1, C.affordableLevels(pool, snapshot, snapshot.current_sync_level));
+      // 固定箱和自选箱先合计小时再取整；若先取整固定箱，二分上界可能漏掉可达等级。
+      var pool = addRes(base, boxResourcesOf(boxSnapshot, income));
+      var low = steps + 1, high = C.affordableLevels(pool, snapshot, snapshot.current_sync_level);
       while (low <= high) {
         var mid = Math.floor((low + high) / 2);
-        var plan = B.optimizeSelectableForTarget(snapshot, addRes(snapshot.bare_resources, snapshot.stage_clear_resources || {}), mid, incomePerHour);
+        var plan = solveBoxPlan(boxSnapshot, base, mid, income);
         if (plan.feasible) {
           result.level = snapshot.current_sync_level + mid;
+          result.steps = mid;
           result.selectable = plan;
           low = mid + 1;
         } else {
@@ -145,6 +204,11 @@
       }
     }
     return result;
+  }
+
+  function immediateLevels(snapshot, includeFixed, includeSelectable, incomePerHour) {
+    var base = addRes(snapshot.bare_resources, snapshot.stage_clear_resources || {});
+    return levelsFrom(snapshot, base, includeFixed, includeSelectable, incomePerHour || snapshot.income_per_hour);
   }
 
   /* 开放日当天的快照：裸资源按等待期自然积累（当前收益 + 每日歼灭），收益切换到新基地收益 */
@@ -176,33 +240,24 @@
     return future;
   }
 
-  /* 箱类折算总额（固定小时箱 + 自选箱各取该资源最优选项）：只用于「同一批箱在新旧收益下的差」 */
-  function boxResourcesOf(snapshot, income) {
-    var fx = B.fixedBoxResources(snapshot, income);
-    var out = { credit: fx.credit || 0, battle_data: fx.battle_data || 0, core_dust: fx.core_dust || 0 };
-    RESOURCES.forEach(function (r) {
-      var best = 0;
-      (snapshot.selectable_boxes || []).forEach(function (b) {
-        if (!b.options || !b.options.length) return;
-        var bv = 0;
-        b.options.forEach(function (opt) {
-          var v = (opt.rewards && opt.rewards[r]) || 0;
-          bv = Math.max(bv, opt.mode === "units" ? v : v * (income[r] || 0));
-        });
-        best += bv * (b.quantity || 0);
-      });
-      out[r] += best;
-    });
-    return out;
+  function openingDay(snapshot, stageClear) {
+    if (!snapshot.main_story_open_at || !snapshot.future_base_level) return null;
+    var future = futureSnapshot(snapshot);
+    return {
+      snapshot: future,
+      base: addRes(future.bare_resources, stageClear || future.stage_clear_resources || {}),
+      natural: subRes(future.bare_resources, snapshot.bare_resources),
+      days: Math.max(0, (snapshot.main_story_open_at.getTime() - snapshot.recorded_at.getTime()) / 86400000),
+    };
   }
 
-  function futureMainStoryScenario(snapshot) {
-    if (!snapshot.main_story_open_at || !snapshot.future_base_level) {
+  function futureMainStoryScenario(snapshot, projection) {
+    if (projection === undefined) projection = openingDay(snapshot);
+    if (!projection) {
       return { available: false, reason: "未填写新主线开放时间或未来基地收益" };
     }
-    var openAt = new Date(snapshot.main_story_open_at.getTime());
-    var future = futureSnapshot(snapshot);
-    var fixed = immediateLevels(future, true, true, future.income_per_hour);
+    var future = projection.snapshot;
+    var result = levelsFrom(future, projection.base, true, true, future.income_per_hour);
     /* 开箱收益对比：同一批箱子（现状库存）按新基地收益 vs 当前收益折算出的资源差额，
        再除以箱子落地等级的单级消耗 —— 只反映「箱子更值钱」这部分，不含等待期自然积累。
        R60：改成**连续口径（小数级）**。旧口径是「两次整数等级之差」，1.85% 的收益差折合 ≈0.9 级，
@@ -212,7 +267,7 @@
     if (snapshot.future_income_per_hour) {
       var boxNow = boxResourcesOf(snapshot, snapshot.income_per_hour);
       var boxFut = boxResourcesOf(snapshot, snapshot.future_income_per_hour);
-      var costAt = C.costForLevel(snapshot.upgrade_cost, fixed.level) || {};
+      var costAt = C.costForLevel(snapshot.upgrade_cost, result.level) || {};
       var minLv = Infinity;
       RESOURCES.forEach(function (r) {
         var d = (boxFut[r] || 0) - (boxNow[r] || 0);
@@ -221,9 +276,9 @@
       boxGain = isFinite(minLv) ? Math.max(0, minLv) : 0;
     }
     return {
-      available: true, open_at: C.isoMinutes(openAt),
-      natural_before_open: subRes(future.bare_resources, snapshot.bare_resources),
-      projected_bare: future.bare_resources, result: fixed,
+      available: true, open_at: C.isoMinutes(snapshot.main_story_open_at),
+      natural_before_open: projection.natural,
+      projected_bare: future.bare_resources, result: result,
       box_gain_vs_now: boxGain,
       monthly_card_boxes: future.monthly_card_boxes || 0,   // 月卡并入开放日快照的箱数（0 = 未开启）
       projected_snapshot: future,   // 开放日快照（含活动箱；供 future 口径算箱量）
@@ -235,16 +290,13 @@
      与 immediateLevels 同口径：可用资源 = 裸资源 + 固定小时箱
      推图收益（stage_clear_resources）只在 future 口径计入，且**只计一次** ——
      现状口径一律不计（项目铁律 5），boxes.js 侧也不再叠加（2026-10-14 修 ×2） */
-  function planForTarget(snapshot, targetLevel, mode) {
-    var snap2 = snapshot;
-    if (mode === "future") {
-      if (!snapshot.main_story_open_at || !snapshot.future_base_level) return null;
-      snap2 = futureSnapshot(snapshot);
-    }
+  function planForTarget(snapshot, targetLevel, mode, projection) {
     var steps = Math.max(0, targetLevel - snapshot.current_sync_level);
-    var base = snap2.bare_resources;
-    if (mode === "future") base = addRes(base, snapshot.stage_clear_resources || {});
-    return B.optimizeSelectableForTarget(snap2, base, steps, snap2.income_per_hour);
+    if (mode !== "future") return solveBoxPlan(snapshot, snapshot.bare_resources, steps, snapshot.income_per_hour);
+    if (projection === undefined) projection = openingDay(snapshot);
+    if (!projection) return null;
+    var future = projection.snapshot;
+    return solveBoxPlan(future, projection.base, steps, future.income_per_hour);
   }
 
   function effectiveRate(snapshot, when) {
@@ -309,21 +361,16 @@
     };
   }
 
-  /* 场景 F（三方案对比）
-     stageClear：原始推图收益（evaluate 传入的是已置零的 snapNow，故必须显式透传）。
-     口径：立即行（现状）不计推图收益；「等新主线开放后再开箱」行计入推图收益 ×1 */
-  function scenarioF(snapshot, target, stageClear) {
+  /* 场景 F（三方案对比）：立即行不计推图，开放日行使用统一投影与推图 ×1 的底盘。 */
+  function scenarioF(snapshot, target, stageClear, projection, openingResult) {
     target = target || snapshot.alternate_target_level;
     var start = new Date(snapshot.recorded_at.getTime());
-    var currentIncome = snapshot.income_per_hour;
-    var futureIncome = snapshot.future_income_per_hour || currentIncome;
-    var stageNow = snapshot.stage_clear_resources || {};
-    var stageFuture = stageClear || stageNow;
+    if (projection === undefined) projection = openingDay(snapshot, stageClear);
 
-    var immediatePlan = B.optimizeSelectableForTarget(snapshot, snapshot.bare_resources, target - snapshot.current_sync_level, currentIncome);
-    var immediateFixed = B.fixedBoxResources(snapshot, currentIncome);
-    var allBoxesRes = addRes(addRes(snapshot.bare_resources, stageNow), immediateFixed);
-    var immediateLevelAfter = snapshot.current_sync_level + C.affordableLevels(allBoxesRes, snapshot, snapshot.current_sync_level);
+    var immediatePlan = planForTarget(snapshot, target, "now");
+    var immediateFixed = immediatePlan.fixed;
+    var fixedRes = addRes(snapshot.bare_resources, immediateFixed);
+    var immediateLevelAfter = snapshot.current_sync_level + C.affordableLevels(fixedRes, snapshot, snapshot.current_sync_level);
     if (immediatePlan.feasible) immediateLevelAfter = Math.max(immediateLevelAfter, target);
     var immediate = {
       name: "现在立即开箱冲级", target: target,
@@ -337,27 +384,19 @@
     };
 
     var post;
-    if (snapshot.main_story_open_at && snapshot.main_story_open_at > start && futureIncome) {
-      var natural = C.incomeBetween(snapshot, start, snapshot.main_story_open_at);
-      var daysF = (snapshot.main_story_open_at.getTime() - start.getTime()) / 86400000.0;
-      var wipeoutHours = snapshot.daily_wipeout_count * snapshot.wipeout_hours_each;
-      RESOURCES.forEach(function (r) {
-        natural[r] += (currentIncome[r] || 0.0) * wipeoutHours * Math.floor(daysF);
-      });
-      var postBase = addRes(addRes(snapshot.bare_resources, natural), stageFuture);
-      var postPlan = B.optimizeSelectableForTarget(snapshot, postBase, target - snapshot.current_sync_level, futureIncome);
-      var postFixed = B.fixedBoxResources(snapshot, futureIncome);
-      var postLevelAfter = snapshot.current_sync_level + C.affordableLevels(addRes(postBase, postFixed), snapshot, snapshot.current_sync_level);
-      if (postPlan.feasible) postLevelAfter = Math.max(postLevelAfter, target);
+    if (projection) {
+      var future = projection.snapshot;
+      var postPlan = planForTarget(snapshot, target, "future", projection);
+      var postResult = openingResult || levelsFrom(future, projection.base, true, true, future.income_per_hour);
       post = {
         name: "等新主线开放后再开箱", target: target, feasible: postPlan.feasible,
         date: C.isoMinutes(snapshot.main_story_open_at),
-        days: postPlan.feasible ? daysF : null,
-        level: postLevelAfter,
+        days: postPlan.feasible ? projection.days : null,
+        level: postResult.level,
         boxes: postPlan.selectable || [],
-        fixed_box_resources: postFixed,
-        natural_before_open: natural,
-        assumption: "从今天到新主线开放日按当前收益自然积累（含每日歼灭），开放日后按新基地收益开完全部箱子，得到开放日当天的预计等级",
+        fixed_box_resources: postResult.fixed,
+        natural_before_open: projection.natural,
+        assumption: "等待期计入自然积累（含每日歼灭）、活动和月卡；开放日计一次推图收益，并按新基地收益估算全开等级",
       };
     } else {
       post = { name: "等新主线开放后再开箱", target: target, feasible: false, level: snapshot.current_sync_level, days: null, assumption: "未填写新主线开放日期或未来基地收益，无法计算此方案" };
@@ -419,24 +458,11 @@
     var bare = immediateLevels(snapNow);
     var fixed = immediateLevels(snapNow, true);
     var selectable = immediateLevels(snapNow, true, true);
-    var future = futureMainStoryScenario(snapshot);
-    var bareRes = addRes(snapNow.bare_resources, snapNow.stage_clear_resources || {});
-    var fixedRes = addRes(bareRes, B.fixedBoxResources(snapNow, snapshot.income_per_hour));
-    var selRes = {};
-    RESOURCES.forEach(function (r) {
-      var rv = fixedRes[r] || 0.0;
-      (snapshot.selectable_boxes || []).forEach(function (box) {
-        if (!box.options || !box.options.length) return;
-        var best = 0.0;
-        box.options.forEach(function (opt) {
-          var v = (opt.rewards && opt.rewards[r]) || 0.0;
-          if (opt.mode === "units") best = Math.max(best, v);
-          else best = Math.max(best, v * (snapshot.income_per_hour[r] || 0.0));
-        });
-        rv += best * box.quantity;
-      });
-      selRes[r] = rv;
-    });
+    var projection = openingDay(snapshot);
+    var future = futureMainStoryScenario(snapshot, projection);
+    var bareRes = bare.resources_before_selectable;
+    var fixedRes = fixed.resources_before_selectable;
+    var selRes = addRes(bareRes, boxResourcesOf(snapNow, snapNow.income_per_hour));
     var perResource = {
       bare: {}, fixed: {}, selectable: {},
       // 三资源的「全箱梭哈口径可用量」（与上面三组单资源等级同源）：
@@ -455,28 +481,13 @@
     var targetSteps = Math.max(0, snapshot.target_sync_level - snapshot.current_sync_level);
     var targetPlanNow = targetSteps > 0 ? planForTarget(snapNow, snapshot.target_sync_level, "now") : null;
     // 按「目标同步器等级」优化的自选箱分配（新主线开放后，未来收益 + 等待期自然积累）
-    var targetPlanFuture = (targetSteps > 0 && future.available) ? planForTarget(snapshot, snapshot.target_sync_level, "future") : null;
-    // 各类资源最大等级（开启后 / future 三档）：按未来收益 + 等待期自然积累
-    var futureIncome = snapshot.future_income_per_hour || snapshot.income_per_hour;
-    if (future.available) {
-      var fSnap = future.projected_snapshot || snapshot;   // 开放日快照（无活动时 == snapshot 的克隆）
-      var fBare = addRes(future.projected_bare, snapshot.stage_clear_resources || {});
-      var fFixed = addRes(fBare, B.fixedBoxResources(fSnap, futureIncome));
-      var fSel = {};
-      RESOURCES.forEach(function (r) {
-        var rv = fFixed[r] || 0;
-        (fSnap.selectable_boxes || []).forEach(function (box) {
-          if (!box.options || !box.options.length) return;
-          var best = 0;
-          box.options.forEach(function (opt) {
-            var v = (opt.rewards && opt.rewards[r]) || 0;
-            if (opt.mode === "units") best = Math.max(best, v);
-            else best = Math.max(best, v * (futureIncome[r] || 0));
-          });
-          rv += best * box.quantity;
-        });
-        fSel[r] = rv;
-      });
+    var targetPlanFuture = targetSteps > 0 ? planForTarget(snapshot, snapshot.target_sync_level, "future", projection) : null;
+    // 各类资源最大等级复用开放日投影与完整底盘。
+    if (projection) {
+      var fSnap = projection.snapshot;
+      var fBare = projection.base;
+      var fFixed = future.result.resources_before_selectable;
+      var fSel = addRes(fBare, boxResourcesOf(fSnap, fSnap.income_per_hour));
       perResource.future_bare = {};
       perResource.future_fixed = {};
       perResource.future_selectable = {};
@@ -492,10 +503,10 @@
     /* scenarioF 的三组方案（立即 / 开放日后 / 自然增长）最重，里面含 naturalToTarget 的逐级推进。
        旧实现把「备选目标」这一份算了两遍（scenario_f 与 scenario_f_alt 参数完全相同），
        而 scenario_f 在任何地方都没被读取 —— 白算一整份。现在算一次、两处引用。 */
-    var scenAlt = scenarioF(snapNow, snapshot.alternate_target_level, stage);
+    var scenAlt = scenarioF(snapNow, snapshot.alternate_target_level, stage, projection, future.result);
     var scenTarget = snapshot.target_sync_level === snapshot.alternate_target_level
       ? Object.assign({}, scenAlt)
-      : scenarioF(snapNow, snapshot.target_sync_level, stage);
+      : scenarioF(snapNow, snapshot.target_sync_level, stage, projection, future.result);
     return {
       no_box: noBox, bare: bare, fixed: fixed, selectable: selectable,
       future_main_story: future,

@@ -570,8 +570,10 @@
       if (addBtn) card.querySelector('.ch').appendChild(addBtn);
 
       var body = el('div', 'v3-evbody');
-      /* 2026-11-19：去掉「最后一天」列（按用户要求），数据仍保留在 .ev-end 输入里，
-         只是不展示；已结束的活动收进右上角「历史」浮层。 */
+      /* 平常不显示「最后一天」列；仅在日期反序时露出该行的输入框，让用户就地修正。 */
+      var dateStyle = el('style');
+      dateStyle.textContent = '.v3-cfg .event-row .ev-end[aria-invalid="true"] { display: block !important; }';
+      card.appendChild(dateStyle);
       body.appendChild(el('div', 'v3-evhead',
         '<span class="h-name">活动</span>' +
         '<span class="h-tpl">模板</span>' +
@@ -1297,7 +1299,7 @@
         }
         if (!confirm('必填内容已填完，现在开始计算？')) return;
         var calcBtn = byId('btnCalc');
-        if (calcBtn) calcBtn.click();     /* 算完由 click 监听自动跳到结果页 */
+        if (calcBtn) calcBtn.click();     /* 计算成功事件负责切到结果页 */
         return;
       }
       byId('layout').classList.remove('has-result');
@@ -1364,9 +1366,12 @@
     else if (rs.querySelector('.tabs')) rs.querySelector('.tabs').appendChild(backBtn);
     backBtn.addEventListener('click', function () { go(2); });
 
-    new MutationObserver(function () {
-      if (rs.style.display !== 'none') S.hasResult = true;
-    }).observe(rs, { attributes: true, attributeFilter: ['style'] });
+    rs.addEventListener('nikke:calculated', function () {
+      S.hasResult = true;
+      setTimeout(function () {
+        if (rs.style.display !== 'none') go(3);
+      }, 600);
+    });
   }
 
   /* ---------------- 四张卡：各自挂一个口径信息窗 ---------------- */
@@ -1577,17 +1582,9 @@
     decorateResult();
     if (DASH) document.body.classList.add('v3-dash-mode');
 
-    /* 「开始计算」点完自动跳结果页（桌面 #btnCalc；移动端用吸底 #btnCalcFab，两个都要接） */
-    ['btnCalc', 'btnCalcFab'].forEach(function (id) {
-      var calc = byId(id);
-      if (!calc) return;
-      calc.addEventListener('click', function () {
-        setTimeout(function () {
-          if (byId('resultSection').style.display === 'none') return;
-          go(3);
-        }, 600);
-      }, true);
-    });
+    /* 计算入口校验失败时回到等级所在步骤，不把旧结果当作本次结果。 */
+    var current = byId('f_current');
+    if (current) current.addEventListener('nikke:invalid-current', function () { go(1); });
     /* 仪表盘：重算后刷新 */
     if (DASH) {
       var rs = byId('resultSection');

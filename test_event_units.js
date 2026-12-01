@@ -4,6 +4,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
+const assert = require("node:assert/strict");
 
 global.fetch = function (url) {
   const p = path.resolve(__dirname, String(url).split("?")[0]);   // 剥掉 ?v= 缓存参数
@@ -295,6 +296,32 @@ const rEnded = S.evaluate(makeSnapshot([{ template: "small14", start_date: "2026
 check("已结束活动 → available=false", rEnded.event_summary.available ? 0 : 1, 1, 0);
 check("已结束活动 → future 等级 == 无活动基线",
   rEnded.future_main_story.result.level, r0.future_main_story.result.level, 0);
+
+// 日期反序不回退模板，既不贡献资源也不污染其他活动；留空和有效覆盖仍按原口径。
+const valid = { template: "small14", start_date: "2026-09-10" };
+const reversed = { template: "small14", start_date: "2026-09-24", end_date: "2026-09-23" };
+assert.throws(() => EV.planActivity(reversed.template, reversed.start_date, T0, reversed.end_date),
+  { code: "EVENT_DATE_ORDER", message: /早于开始日/ });
+const invalidSchedule = EV.schedule(makeSnapshot([reversed]));
+assert.deepEqual(invalidSchedule.dates, []);
+assert.deepEqual(invalidSchedule.byDate, {});
+assert.deepEqual(invalidSchedule.totals, EV.emptyTotals());
+assert.equal(invalidSchedule.meta[0].active, false);
+assert.equal(invalidSchedule.meta[0].inject_days, 0);
+assert.equal(invalidSchedule.meta[0].error_code, "EVENT_DATE_ORDER");
+const validSchedule = EV.schedule(makeSnapshot([valid]));
+const mixed = EV.schedule(makeSnapshot([valid, reversed]));
+assert.equal(validSchedule.dates.length, 14);
+assert.deepEqual(mixed.byDate, validSchedule.byDate);
+assert.deepEqual(mixed.totals, validSchedule.totals);
+const extended = EV.schedule(makeSnapshot([{ ...valid, end_date: "2026-09-24" }]));
+assert.equal(extended.meta[0].end_override, true);
+assert.equal(extended.dates.length, 15);
+const invalidResult = S.evaluate(makeSnapshot([reversed]));
+assert.equal(invalidResult.event_summary.days, 0);
+for (const key of ["bare_resources", "fixed_boxes", "selectable_boxes"]) {
+  assert.deepEqual(invalidResult.future_main_story.projected_snapshot[key], r0.future_main_story.projected_snapshot[key]);
+}
 
 // 多活动累加：两个活动 → future 等级不低于单个
 const rTwo = S.evaluate(makeSnapshot([

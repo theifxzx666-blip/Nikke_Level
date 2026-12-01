@@ -129,21 +129,23 @@ cases.forEach(function (c) {
   truthy("  「" + c[0] + "」该选项确实可达（升 1 级）", plan.feasible === true);
 });
 
-/* ============ 2) 强制偏好逐值等于单跑 ============ */
-head("2) 强制偏好 battle / dust → 方案落在指定选项");
+/* ============ 2) 强制偏好只限制开箱选项，不强制消耗 ============ */
+head("2) 强制偏好：能补缺才用箱，否则保留");
 const critCases = [
-  critSnap(500, "battle_data", 0.001),
-  critSnap(500, "core_dust", 0.001),
-  critSnap(250, "core_dust", 0.001),
+  [500, "battle_data", 67170],
+  [500, "core_dust", 13],
+  [250, "core_dust", 10],
 ];
-critCases.forEach(function (base, i) {
-  [["battle", 0], ["dust", 1]].forEach(function (p) {
-    const s = JSON.parse(JSON.stringify(base)); s.challenger_pref = p[0];
-    const baseRes = s.bare_resources, inc = s.income_per_hour;
-    const got = S.planForTarget(s, s.current_sync_level + 1, "now");
-    /* 原对照 solveWithChallenger() 已于 1a99bef 随重构移除；强制偏好口径改由
-       test_challenger_pref.js 的 C/D 两组覆盖，这里只校验「偏好落在方案上」。 */
-    chk("  用例" + (i + 1) + " pref=" + p[0] + " challenger_index=" + p[1], chosenIdx(got), p[1]);
+critCases.forEach(function ([level, missing, gap]) {
+  [["battle", "battle_data", "战斗数据辑"], ["dust", "core_dust", "芯尘"]].forEach(function ([pref, reward, label]) {
+    const s = critSnap(level, missing, 0.001, pref);
+    const got = S.planForTarget(s, level + 1, "now");
+    const match = reward === missing, used = match ? 1 : 0;
+    const shortage = { credit: 0, battle_data: 0, core_dust: 0 };
+    if (!match) shortage[missing] = gap;
+    const name = "  Lv." + level + " 缺 " + missing + " pref=" + pref;
+    chk(name + " 用箱明细", got.selectable, [{ name: "挑战者成长宝箱", used: used, keep: 1 - used, choices: match ? { [label]: 1 } : {} }]);
+    chk(name + " 自选箱总数、剩余缺口、可达性", [got.boxes_used, got.remaining_shortage, got.feasible], [used, shortage, match]);
   });
 });
 
@@ -205,10 +207,19 @@ function userSnap(pref) {
   const pA = S.planForTarget(sA, 521, "now");
   const pB = S.planForTarget(sB, 521, "now");
   const pD = S.planForTarget(sD, 521, "now");
-  console.log("  目标 521：auto idx=" + chosenIdx(pA) + "｜battle feasible=" + pB.feasible + "｜dust feasible=" + pD.feasible);
-  chk("  目标 521 → auto 选中芯尘", chosenIdx(pA), 1);
+  // 固定箱明细折合信用点 311H、战斗数据 248H、芯尘 447H；尚缺信用点 5970430、芯尘 1110。
+  chk("  目标 521 → 固定箱明细", pA.fixed_used, {
+    "芯尘盒": { 1: 363, 2: 30, 12: 2 }, "信用点盒": { 1: 195, 2: 30, 8: 4, 12: 2 },
+    "战斗数据辑盒": { 2: 100, 8: 3, 12: 2 },
+  });
+  chk("  目标 521 → 只开方舟，保留全部挑战者箱", pA.selectable, [
+    { name: "挑战者成长宝箱", used: 0, keep: 1122, choices: {} },
+    { name: "方舟官方补给物资Ⅰ", used: 42, keep: 169, choices: { "芯尘": 11, "信用点": 31 } },
+  ]);
+  chk("  目标 521 → 自选箱总数、剩余缺口、可达性", [pA.boxes_used, pA.remaining_shortage, pA.feasible],
+    [42, { credit: 0, battle_data: 0, core_dust: 0 }, true]);
   chk("  目标 521 → auto 与芯尘单跑逐值一致", fp(pA), fp(pD));
-  truthy("  目标 521 → auto 与战斗数据辑单跑不同（确实做了择优）", fp(pA) !== fp(pB));
+  chk("  目标 521 → auto 与战斗数据辑单跑逐值一致", fp(pA), fp(pB));
 
   // 全箱梭哈可达等级：芯尘应比战斗数据辑多 1 级
   function maxSteps(s) {

@@ -310,11 +310,16 @@
      注意：必须先用「完整窗口」跑 aggregate（商店清仓逻辑依赖 d1 <= hi），再裁剪 —— 顺序不可颠倒 */
   /* 官方公告口径覆盖：endDate 非空时，活动结束日改用它（含强更顺延/缩短）。
      endDate 语义 = 活动「最后一天」（该日 04:00 起的最后一档），与 meta.end 同口径；
-     早于开始日视为无效，退回模板天数。 */
+     只有留空才按模板天数；反序日期不计收益。 */
   function instantiateWithEnd(tpl, startDate, endDate) {
+    if (endDate && endDate < startDate) {
+      var err = new Error("活动结束日（" + endDate + "）早于开始日（" + startDate + "），该活动不计收益；请修正日期或清空结束日。");
+      err.code = "EVENT_DATE_ORDER";
+      throw err;
+    }
     var ev = instantiate(tpl, startDate);
     ev.end_override = false;
-    if (endDate && endDate >= startDate && endDate !== ev.window.end) {
+    if (endDate && endDate !== ev.window.end) {
       ev.window.end = endDate;
       ev.end_override = true;
     }
@@ -380,7 +385,10 @@
           em = "结束日（" + (a.end_date || "-") + "）早于活动内置章节的开放日，无法按窗口推算收益；"
              + "请按官方公告核对结束日，留空则按模板天数算";
         }
-        m = { template: a.template, start: a.start_date, error: em, active: false, totals: emptyTotals() };
+        var failedTpl = templateById(a.template);
+        m = { template: a.template, label: (failedTpl && failedTpl.label) || a.template,
+          start: a.start_date, end: a.end_date || null, error: em, error_code: e.code || null,
+          active: false, inject_days: 0, totals: emptyTotals() };
       }
       if (!m) return;
       m.index = idx;

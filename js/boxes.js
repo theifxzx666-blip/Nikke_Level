@@ -1,481 +1,493 @@
-/* boxes.js — 固定小时箱折算（红球 TRUNC）+ 自选箱优化（自 Python calculator/boxes 移植） */
+/* boxes.js — 固定箱折算与自选箱库存分配 */
 (function (global) {
   "use strict";
 
   var C = global.NikkeCore;
   var RESOURCES = C.RESOURCES;
-  var addRes = C.addRes;
+  var EPS = 1e-9;
+  var FIXED = { "芯尘盒": ["core_dust"], "信用点盒": ["credit"],
+    "战斗数据辑盒": ["battle_data"], "成长套组": RESOURCES };
+  var CHALLENGER_REWARD_KEY = { battle: "battle_data", dust: "core_dust" };
 
-  /* ===== 红球定点口径（R62）：先把所有箱折算成总小时数、最后统一 floor 一次 =====
-     逐箱 floor 在 100 个 1H 盒上少算 41~95 个（lv518 少 0.65%、lv1 少 6.8%）。
-     2026-11-15 从 bc4d8a8 恢复（23a23c8 曾把此处退回逐箱 floor）。 */
-  function dustTrunc(v) { return Math.floor(v + 1e-9); }
-  function hoursOfFixed(snapshot) {
-    var hours = { credit: 0, battle_data: 0, core_dust: 0 };
-    var names = { "芯尘盒": "core_dust", "信用点盒": "credit", "战斗数据辑盒": "battle_data" };
-    Object.keys(snapshot.fixed_boxes || {}).forEach(function (name) {
-      var map = snapshot.fixed_boxes[name] || {};
-      if (name === "成长套组") {
-        Object.keys(map).forEach(function (h) {
-          var hh = parseInt(h, 10) || 0, cnt = map[h] || 0;
-          RESOURCES.forEach(function (r) { hours[r] += hh * cnt; });
-        });
-        return;
-      }
-      var r0 = names[name];
-      if (!r0) return;
-      Object.keys(map).forEach(function (h) { hours[r0] += (parseInt(h, 10) || 0) * (map[h] || 0); });
+  function stock(n) {
+    var value = Math.floor(Number(n));
+    return Number.isSafeInteger(value) && value > 0 ? value : 0;
+  }
+  function rate(inc, r) { return (inc && inc[r]) || 0; }
+  function hourYield(hours, inc, r) {
+    var v = hours * rate(inc, r);
+    // 仅修正乘法落在整数下方的浮点尾差；不按单箱或箱种取整。
+    return Math.floor(v + Math.min(EPS, Math.abs(v) * Number.EPSILON));
+  }
+  function fixedGroups(fixed) {
+    var groups = [];
+    Object.keys(FIXED).forEach(function (name) {
+      var map = (fixed && fixed[name]) || {};
+      Object.keys(map).sort(function (a, b) { return Number(b) - Number(a); }).forEach(function (key) {
+        var h = Number(key), n = stock(map[key]);
+        if (h > 0 && n) groups.push({ name: name, key: key, hours: h, quantity: n, resources: FIXED[name] });
+      });
+    });
+    return groups;
+  }
+  function hoursOfFixed(groups) {
+    var hours = C.zeroRes();
+    groups.forEach(function (g) {
+      g.resources.forEach(function (r) { hours[r] += g.hours * g.quantity; });
     });
     return hours;
   }
-  function joinHours(hours, incomePerHour) {
-    var inc = incomePerHour || {};
-    function out(r) {
-      var v = (inc[r] || 0.0) * (hours[r] || 0);
-      return r === "core_dust" ? dustTrunc(v) : v;
-    }
-    return { credit: out("credit"), battle_data: out("battle_data"), core_dust: out("core_dust") };
+  function fixedBoxResources(snapshot, inc) {
+    var hours = hoursOfFixed(fixedGroups(snapshot.fixed_boxes));
+    var out = C.zeroRes();
+    RESOURCES.forEach(function (r) { out[r] = hourYield(hours[r], inc, r); });
+    return out;
   }
-
-  function fixedBoxResources(snapshot, incomePerHour) {
-    return joinHours(hoursOfFixed(snapshot), incomePerHour);
+  function subtract(needed, base) {
+    var gaps = C.zeroRes();
+    RESOURCES.forEach(function (r) { gaps[r] = Math.max(0, (needed[r] || 0) - ((base && base[r]) || 0)); });
+    return gaps;
   }
-
-  /* 固定小时箱按缺口最小开启：单资源箱从大时长到小时长，成长套组同时补三资源。
-     gaps = 三资源剩余缺口；返回 { used, remaining_shortage } */
-  function fixedFillGaps(snapshot, gaps, incomePerHour) {
-    var remaining = {};
-    RESOURCES.forEach(function (r) { remaining[r] = Math.max(0.0, gaps[r] || 0.0); });
-    var used = {};
-    var names = { "芯尘盒": "core_dust", "信用点盒": "credit", "战斗数据辑盒": "battle_data" };
-    /* R62：决策一律用精确值 rate×h（不逐箱 floor）——
-       定点口径下 N 个箱的总贡献是 floor(rate×h×N)，与逐箱 floor 之和不同；
-       用精确值做贪心才能得到最少箱数，实际开出的数值由 planResources 按「总小时数 → 一次 floor」给出 */
-    function boxVal(res, h) {
-      return (incomePerHour[res] || 0.0) * h;
+  function missing(gap, hours, units, inc, r) {
+    var rest = (gap[r] || 0) - (hourYield(hours, inc, r) + units);
+    return rest > EPS ? rest : 0;
+  }
+  // 若本堆不够就开到上限；否则用与最终重放一致的判据取最小整数箱数。
+  function countToCover(max, covers) {
+    var lo = 0, hi = max;
+    while (lo < hi) {
+      var mid = lo + Math.floor((hi - lo) / 2);
+      if (covers(mid)) hi = mid;
+      else lo = mid + 1;
     }
-    ["芯尘盒", "信用点盒", "战斗数据辑盒"].forEach(function (name) {
-      var res = names[name];
-      var map = snapshot.fixed_boxes[name] || {};
-      Object.keys(map).map(Number).sort(function (a, b) { return b - a; }).forEach(function (h) {
-        if (remaining[res] <= 1e-6) return;
-        var val = boxVal(res, h);
-        if (val <= 0) return;
-        var take = Math.min(map[h], Math.ceil(remaining[res] / val));
-        if (take > 0) { used[name] = used[name] || {}; used[name][h] = take; }
-        remaining[res] = Math.max(0.0, remaining[res] - take * val);
-      });
-    });
-    // 成长套组：同时补齐三种资源的剩余缺口
-    var gmap = snapshot.fixed_boxes["成长套组"] || {};
-    Object.keys(gmap).map(Number).sort(function (a, b) { return b - a; }).forEach(function (h) {
-      var gv = {};
-      RESOURCES.forEach(function (r) { gv[r] = boxVal(r, h); });
+    return lo;
+  }
+  function fillFixed(groups, gaps, inc, startHours, units) {
+    var hours = Object.assign({}, startHours), used = {};
+    groups.forEach(function (g) {
       var take = 0;
-      while (take < gmap[h] && RESOURCES.some(function (r) { return remaining[r] > 1e-6; })) {
-        var progressed = false;
-        RESOURCES.forEach(function (r) { if (remaining[r] > 1e-6 && gv[r] > 0) { remaining[r] = Math.max(0.0, remaining[r] - gv[r]); progressed = true; } });
-        if (!progressed) break;
-        take += 1;
-      }
-      if (take > 0) { used["成长套组"] = used["成长套组"] || {}; used["成长套组"][h] = take; }
+      g.resources.forEach(function (r) {
+        if (rate(inc, r) <= 0 || !missing(gaps, hours[r], units[r], inc, r)) return;
+        take = Math.max(take, countToCover(g.quantity, function (n) {
+          return !missing(gaps, hours[r] + g.hours * n, units[r], inc, r);
+        }));
+      });
+      if (!take) return;
+      if (!used[g.name]) used[g.name] = {};
+      used[g.name][g.key] = take;
+      g.resources.forEach(function (r) { hours[r] += g.hours * take; });
     });
+    var remaining = C.zeroRes();
+    RESOURCES.forEach(function (r) { remaining[r] = missing(gaps, hours[r], units[r], inc, r); });
     return { used: used, remaining_shortage: remaining };
   }
-
-  /* 固定小时箱按需计算：从最大时长箱开始，开够「达到 target」所需的最少固定箱数量。
-     baseResources 必须是**完整底盘**（裸资源 + 可选等待期自然积累 + 可选推图收益），
-     本函数不再自行叠加推图收益 —— 否则会与调用方叠加成 ×2（2026-10-14 修）。
-     preConsumed（可选）：开箱顺序①挑战者成长宝箱已贡献的资源，先从缺口中扣除 */
-  function fixedBoxesNeeded(snapshot, baseResources, targetSteps, incomePerHour, preConsumed) {
+  function fixedFillGaps(snapshot, gaps, inc) {
+    return fillFixed(fixedGroups(snapshot.fixed_boxes), gaps, inc, C.zeroRes(), C.zeroRes());
+  }
+  function fixedBoxesNeeded(snapshot, baseResources, targetSteps, inc, preConsumed) {
     var needed = C.costForLevels(snapshot, snapshot.current_sync_level, targetSteps);
-    var balance = baseResources;
-    var gaps = {};
-    RESOURCES.forEach(function (r) {
-      var g = Math.max(0.0, needed[r] - balance[r]);
-      if (preConsumed) g = Math.max(0.0, g - (preConsumed[r] || 0));
-      gaps[r] = g;
+    return fillFixed(fixedGroups(snapshot.fixed_boxes), subtract(needed, baseResources), inc,
+      C.zeroRes(), preConsumed ? C.addRes(C.zeroRes(), preConsumed) : C.zeroRes());
+  }
+
+  function rewardKey(option) {
+    var keys = Object.keys(option.rewards || {}).filter(function (r) { return option.rewards[r] > 0; });
+    return keys.length === 1 ? keys[0] : null;
+  }
+  function isChallenger(box) {
+    var opts = box.options || [];
+    if (opts.length !== 2 || !opts.every(function (o) { return o.mode === "units" && rewardKey(o); })) return false;
+    var keys = opts.map(rewardKey).sort();
+    return box.name === "挑战者成长宝箱" && keys[0] === "battle_data" && keys[1] === "core_dust";
+  }
+  function duplicateLabel(box) {
+    var seen = Object.create(null);
+    return (box.options || []).some(function (o) {
+      if (Object.prototype.hasOwnProperty.call(seen, o.label)) return true;
+      seen[o.label] = true;
+      return false;
     });
-    return fixedFillGaps(snapshot, gaps, incomePerHour);
   }
-
-  /* ===== 挑战者箱二选一：偏好解析 + 折算缺口（2026-11-18 从 aacdd86 恢复）=====
-     23a23c8 曾把这里改成「永远选第一项（战斗数据辑）」，导致「自动择优 / 芯尘优先」两项设置整体消失。 */
-  var CHALLENGER_REWARD_KEY = { battle: "battle_data", dust: "core_dust" };
-
-  /* 找出「units 二选一」的挑战者箱选项数组；没有则返回 null */
-  function challengerOptionsOf(snapshot) {
-    var list = (snapshot && snapshot.selectable_boxes) || [];
-    for (var i = 0; i < list.length; i++) {
-      var b = list[i];
-      if (b.quantity > 0 && b.options && b.options.length === 2 &&
-          b.options.every(function (o) { return o.mode === "units"; })) return b.options;
-    }
-    return null;
+  function challengerOptions(box, pref, idx) {
+    var opts = box.options || [];
+    if (!isChallenger(box)) return opts;
+    var key = typeof idx === "number" ? (idx === 1 ? "core_dust" : "battle_data") : CHALLENGER_REWARD_KEY[pref];
+    if (!key) return opts;
+    // 手动方向逐堆按奖励解析，不能复用别堆下标，也不能回落到反方向。
+    var opt = opts.find(function (o) { return rewardKey(o) === key; });
+    return opt ? [opt] : [];
   }
-
-  /* 偏好 → 选项下标；解析不出（无箱 / 非 units / auto）时用 fallbackIdx（缺省 0） */
-  function challengerIndexForPref(snapshot, pref, fallbackIdx) {
-    var opts = challengerOptionsOf(snapshot);
-    var fb = (fallbackIdx === undefined ? 0 : fallbackIdx);
-    if (!opts) return fb;
-    var key = CHALLENGER_REWARD_KEY[pref];
-    if (!key) return fb;
-    for (var i = 0; i < opts.length; i++) {
-      if (opts[i].rewards && opts[i].rewards[key] > 0) return i;
-    }
-    return fb;
-  }
-
-  /* 1H 箱折算总缺口（小时）：auto 双跑时用来比谁更省缺口（旧版 R31 定稿口径） */
-  function gapHours(plan, incomePerHour) {
-    if (!plan || !plan.remaining_shortage) return 0;
-    var inc = incomePerHour || {}, total = 0;
-    RESOURCES.forEach(function (r) {
-      var g = plan.remaining_shortage[r] || 0;
-      if (g <= 1e-6) return;
-      var rate = inc[r] || 0;
-      total += rate > 0 ? (g / rate) : Infinity;
-    });
-    return total;
-  }
-
-  /* 挑战者成长宝箱（units 固定数值二选一）全开的资源贡献：开箱顺序①
-     idx 缺省 = 按 snapshot.challenger_pref 解析（battle→战斗数据辑 / dust→芯尘 / auto→第一项；
-     auto 的「双跑择优」在 optimizeSelectableForTarget 里做，本函数只负责单跑取数）。 */
   function challengerUnitsResources(snapshot, idx) {
-    var res = C.zeroRes();
-    var useIdx = (typeof idx === "number") ? idx
-      : challengerIndexForPref(snapshot, (snapshot && snapshot.challenger_pref) || "auto", 0);
-    (snapshot.selectable_boxes || []).forEach(function (b) {
-      if (b.quantity <= 0 || !b.options || b.options.length !== 2) return;
-      var allUnits = b.options.every(function (o) { return o.mode === "units"; });
-      if (!allUnits) return;
-      var o0 = b.options[useIdx] || b.options[0];
-      if (o0.rewards) RESOURCES.forEach(function (r) { res[r] += (o0.rewards[r] || 0) * b.quantity; });
+    var res = C.zeroRes(), pref = snapshot.challenger_pref;
+    (snapshot.selectable_boxes || []).forEach(function (box) {
+      if (duplicateLabel(box)) return;
+      if (!isChallenger(box)) return;
+      var opt = challengerOptions(box, pref, idx)[0];
+      if (!opt) return;
+      RESOURCES.forEach(function (r) { res[r] += ((opt.rewards || {})[r] || 0) * stock(box.quantity); });
     });
     return res;
   }
-
   function single(option) {
-    var vals = [];
-    Object.keys(option.rewards || {}).forEach(function (r) {
-      if (option.rewards[r] > 0) vals.push([r, option.rewards[r]]);
+    var rs = Object.keys(option.rewards || {}).filter(function (r) { return option.rewards[r] > 0; });
+    return rs.length === 1 ? [rs[0], option.rewards[rs[0]]] : null;
+  }
+  function optionValue(option, resource, inc) {
+    var value = (option.rewards && option.rewards[resource]) || 0;
+    return option.mode === "units" ? value : value * rate(inc, resource);
+  }
+  function collect(piles, selectable) {
+    var hours = C.zeroRes(), units = C.zeroRes();
+    selectable.forEach(function (row, i) {
+      if (duplicateLabel(piles[i].box)) return;
+      (piles[i].box.options || []).forEach(function (o) {
+        if (!Object.prototype.hasOwnProperty.call(row.choices, o.label)) return;
+        var n = row.choices[o.label];
+        if (!n) return;
+        var dest = o.mode === "units" ? units : hours;
+        RESOURCES.forEach(function (r) { dest[r] += ((o.rewards || {})[r] || 0) * n; });
+      });
     });
-    return vals.length === 1 ? vals[0] : null;
+    return { hours: hours, units: units };
+  }
+  function finish(piles, selectable, fixedUsed, fixedTotal, gaps, needed, inc, targetSteps) {
+    // 不沿用搜索器的中间缺口：从返回明细重新累加，每资源只 floor 一次。
+    var totals = collect(piles, selectable);
+    var fixedHours = hoursOfFixed(fixedGroups(fixedUsed));
+    var remaining = C.zeroRes();
+    RESOURCES.forEach(function (r) {
+      remaining[r] = missing(gaps, fixedHours[r] + totals.hours[r], totals.units[r], inc, r);
+    });
+    return { target_steps: targetSteps, needed: needed, fixed: fixedTotal, fixed_used: fixedUsed,
+      selectable: selectable, boxes_used: selectable.reduce(function (sum, row) { return sum + row.used; }, 0),
+      remaining_shortage: remaining, feasible: RESOURCES.every(function (r) { return !remaining[r]; }) };
   }
 
-  function optionValue(option, resource, incomePerHour) {
-    var value = (option.rewards && option.rewards[resource]) || 0.0;
-    return option.mode === "units" ? value : value * (incomePerHour[resource] || 0.0);
-  }
-
-  /* 自选箱优化（开箱顺序：①挑战者成长宝箱全开 → ②固定小时箱按需 → ③方舟/30天自选箱按需）
-     baseResources = **完整底盘**，由调用方决定口径：
-       现状（now）  = 裸资源（**不含**推图收益，见项目铁律 5）
-       开放日（future）= 裸资源 + 等待期自然积累 + 推图收益 ×1
-     本函数不再自行叠加 stage_clear_resources —— 否则会与调用方叠加成 ×2，
-     凭空多出一份推图收益（2026-10-14 修：曾导致「达成目标方案」漏开信用点盒）。 */
-  function optimizeSelectableForTarget(snapshot, baseResources, targetSteps, incomePerHour, chalForceIdx) {
-    /* 挑战者箱二选一：auto 走「双跑择优」（2026-11-18 从 aacdd86 恢复，旧版 R31 定稿口径）
-       ① 一方可达 → 取可达那方；② 都可达 → 芯尘优先；③ 都不可达 → 比 1H 箱折算缺口小者，相等取芯尘。 */
-    var chalPref = (snapshot && snapshot.challenger_pref) || "auto";
-    if (typeof chalForceIdx !== "number" && chalPref === "auto" && challengerOptionsOf(snapshot)) {
-      /* 两个候选下标按「奖励内容」解析，不写死 0/1：当前挑战者箱是 [战斗数据辑, 芯尘]，
-         但顺序若被上表调整，写死的 1 会静默变成「战斗优先」，与「都可达取芯尘」的口径相反。 */
-      var iBattle = challengerIndexForPref(snapshot, "battle", 0);
-      var iDust = challengerIndexForPref(snapshot, "dust", 1);
-      if (iBattle === iDust) return optimizeSelectableForTarget(snapshot, baseResources, targetSteps, incomePerHour, iBattle);
-      var runA = optimizeSelectableForTarget(snapshot, baseResources, targetSteps, incomePerHour, iBattle);
-      var runB = optimizeSelectableForTarget(snapshot, baseResources, targetSteps, incomePerHour, iDust);
-      if (runA.feasible !== runB.feasible) return runA.feasible ? runA : runB;
-      if (runA.feasible && runB.feasible) {
-        /* 都可达：默认芯尘（红球长期最稀缺），但**先比箱子数** ——
-           典型反例（2026-11-20 用户报障）：芯尘早被裸资源覆盖，选芯尘等于白开一个方舟箱，
-           此时选战斗数据辑反而更省。箱数相同才按「芯尘优先」定。 */
-        var na = runA.boxes_used || 0, nb = runB.boxes_used || 0;
-        if (na !== nb) return na < nb ? runA : runB;
-        return runB;
-      }
-      return gapHours(runA, incomePerHour) < gapHours(runB, incomePerHour) ? runA : runB;
-    }
-    var chalIdx = (typeof chalForceIdx === "number") ? chalForceIdx
-      : challengerIndexForPref(snapshot, chalPref, 0);
-    var needed = C.costForLevels(snapshot, snapshot.current_sync_level, targetSteps);
-    var base = baseResources;
-    var shortage = {};
-    RESOURCES.forEach(function (r) { shortage[r] = Math.max(0.0, needed[r] - base[r]); });
-    // 裸资源已满足目标：什么都不开（挑战者也保留）
-    if (RESOURCES.every(function (r) { return shortage[r] <= 1e-6; })) {
-      var emptyPlan = (snapshot.selectable_boxes || []).filter(function (b) { return b.quantity > 0; })
-        .map(function (b) { return { name: b.name, used: 0, keep: b.quantity, choices: {} }; });
-      return { target_steps: targetSteps, needed: needed, fixed: fixedBoxResources(snapshot, incomePerHour), fixed_used: {}, selectable: emptyPlan, boxes_used: 0, remaining_shortage: { credit: 0.0, battle_data: 0.0, core_dust: 0.0 }, feasible: true };
-    }
-
-    var boxes = [];
-    (snapshot.selectable_boxes || []).forEach(function (box) {
-      if (box.quantity > 0 && box.options && box.options.length) {
-        boxes.push({ box: box, left: box.quantity, choices: {} });
-      }
-    });
-
-    // 开箱顺序①：挑战者成长宝箱（units 固定数值二选一）按当前缺口决定是否开启。
-    // remaining 先以目标缺口初始化，避免把已满足的资源箱也强制开掉。
-    var remaining = {};
-    RESOURCES.forEach(function (r) { remaining[r] = Math.max(0.0, shortage[r]); });
-    var challengerRes = C.zeroRes();
-    boxes.forEach(function (item) {
-      var opts = item.box.options || [];
-      if (item.left > 0 && opts.length === 2 && opts.every(function (o) { return o.mode === "units"; })) {
-        var o0 = opts[chalIdx] || opts[0];
-        /* 只在所选奖励能填补当前缺口时开挑战者箱；如果该资源已经够了，
-           这类二选一箱对本次目标没有贡献，必须原样保留，不能为了“顺序①”硬开。 */
-        var contributes = chalPref !== "auto" || (o0.rewards && RESOURCES.some(function (r) {
-          return (remaining[r] || 0) > 1e-6 && (o0.rewards[r] || 0) > 0;
-        }));
-        if (!contributes) {
-          item.locked = true;
-          return;
-        }
-        /* 只开够填当前缺口的数量，不能因为“挑战者箱优先”把整批多开的资源也算进方案。
-           这一步是本次报障的第二个边界：例如只缺 1 箱战斗数据、手里却有 10 个挑战者箱，
-           应开 1 个并保留 9 个，而不是整批消耗。 */
-        var useCount = item.box.quantity;
-        if (o0.rewards) {
-          RESOURCES.forEach(function (r) {
-            var reward = Number(o0.rewards[r] || 0);
-            if (reward > 0 && (remaining[r] || 0) > 1e-6) {
-              useCount = Math.min(useCount, Math.ceil(remaining[r] / reward));
-            }
-          });
-        }
-        useCount = Math.max(0, Math.min(item.box.quantity, useCount));
-        if (!useCount) {
-          item.locked = true;
-          return;
-        }
-        item.left -= useCount;
-        item.choices[o0.label] = useCount;
-        if (o0.rewards) {
-          RESOURCES.forEach(function (r) {
-            challengerRes[r] += (o0.rewards[r] || 0) * useCount;
-          });
-        }
-      }
-    });
-    RESOURCES.forEach(function (r) { remaining[r] = Math.max(0.0, remaining[r] - challengerRes[r]); });
-
-    // 开箱顺序②：固定小时箱按需开启（从大时长到小时长，成长套组收尾）
-    var fixedFill = fixedFillGaps(snapshot, remaining, incomePerHour);
-    RESOURCES.forEach(function (r) { remaining[r] = fixedFill.remaining_shortage[r]; });
-
-    // 开箱顺序③：方舟/30天自选箱按需
-    /* 挑战者箱若所选资源已经够用，必须整箱保留；此时不能进入三类箱快速枚举，
-       否则快速枚举会把它当作二选一箱再次强制全开。 */
-    var fast = boxes.some(function (item) { return item.locked; }) ? null
-      : fastThreeTwoFlexiblePlan(boxes, remaining, needed, fixedFill.used, incomePerHour, targetSteps);
-    if (fast) {
-      fast.fixed = fixedBoxResources(snapshot, incomePerHour);
-      fast.fixed_used = fixedFill.used;
-      return fast;
-    }
-
-    var hasMulti = boxes.some(function (item) {
-      return item.box.options.some(function (opt) { return !single(opt); });
-    });
-    if (hasMulti) {
-      return { target_steps: targetSteps, needed: needed, fixed: fixedBoxResources(snapshot, incomePerHour), fixed_used: fixedFill.used, selectable: [], boxes_used: 0, remaining_shortage: shortage, feasible: false, error: "存在多资源同时奖励箱子，需扩展枚举规则" };
-    }
-
-    // 挑战者已在顺序①全消耗；此处只剩单资源三选一箱的贪心
-    var totalUsed = boxes.reduce(function (s, it) { return s + (it.box.quantity - it.left); }, 0);
-    while (Object.keys(remaining).some(function (r) { return remaining[r] > 1e-6; })) {
-      var candidates = [];
-      boxes.forEach(function (item) {
-        if (item.left <= 0 || item.locked) return;
-        item.box.options.forEach(function (option) {
-          var s = single(option);
-          if (!s) return;
-          var resource = s[0];
-          var value = optionValue(option, resource, incomePerHour);
-          if (value > 0 && remaining[resource] > 0) {
-            candidates.push({ ratio: remaining[resource] / value, item: item, option: option, resource: resource, value: value });
-          }
+  // 标准小时箱各方向都是 10:1。固定单向 units 数后，把缺口换成小箱数：
+  // 大箱先替代完整的十箱，再按各方向的余数从大到小替代，所得小箱数最少。
+  function standardMinimum(piles, gaps, fixedHours, inc, pref, idx, seededUnits) {
+    if (piles.length !== 3 || seededUnits) return null;
+    var chal = piles[0], direction = challengerOptions(chal.box, pref, idx);
+    if (!isChallenger(chal.box) || direction.length !== 1) return null;
+    var ark = piles.find(function (p) { return p.box.name === "方舟官方补给物资Ⅰ"; });
+    var growth = piles.find(function (p) { return p.box.name === "30天成长补给箱"; });
+    function standard(p, size) {
+      return p && p.box.options.length === 3 && RESOURCES.every(function (r) {
+        return p.box.options.some(function (o) {
+          return o.mode === "hours" && Object.keys(o.rewards).length === 1 && o.rewards[r] === size * (r === "credit" ? 3 : 1);
         });
       });
-      if (!candidates.length) break;
-      var best = candidates.reduce(function (mx, c) { return (!mx || c.ratio > mx.ratio) ? c : mx; }, null);
-      best.item.left -= 1;
-      best.item.choices[best.option.label] = (best.item.choices[best.option.label] || 0) + 1;
-      remaining[best.resource] = Math.max(0.0, remaining[best.resource] - best.value);
-      totalUsed += 1;
     }
-
-    // 方案条目按开箱顺序展示：挑战者排最前，其余按表单顺序
-    var plans = boxes.map(function (item) {
-      return { name: item.box.name, used: item.box.quantity - item.left, keep: item.left, choices: item.choices };
-    });
-    plans.sort(function (a, b) {
-      return (a.name.indexOf("挑战") >= 0 ? 0 : 1) - (b.name.indexOf("挑战") >= 0 ? 0 : 1);
-    });
-    var feasible = !RESOURCES.some(function (r) { return remaining[r] > 1e-6; });
-    return { target_steps: targetSteps, needed: needed, fixed: fixedBoxResources(snapshot, incomePerHour), fixed_used: fixedFill.used, selectable: plans, boxes_used: totalUsed, remaining_shortage: remaining, feasible: feasible };
+    if (!standard(ark, 1) || !standard(growth, 10) || chal.left > 4096) return null;
+    var capacity = ark.left + 10 * growth.left, reward = direction[0].rewards, key = rewardKey(direction[0]);
+    if (Object.keys(reward).length !== 1 || !Number.isSafeInteger(reward[key] * chal.left) ||
+        !RESOURCES.every(function (r) { return Number.isSafeInteger(fixedHours[r]) &&
+          Number.isSafeInteger(fixedHours[r] + 3 * capacity) && rate(inc, r) >= 0; })) return null;
+    function tokens(r, n) {
+      var units = (reward[r] || 0) * n, step = r === "credit" ? 3 : 1;
+      function covers(k) { return !missing(gaps, fixedHours[r] + step * k, units, inc, r); }
+      return covers(capacity) ? countToCover(capacity, covers) : Infinity;
+    }
+    var demand = RESOURCES.map(function (r) { return tokens(r, 0); });
+    var j = RESOURCES.indexOf(key);
+    function hourBoxes(n) {
+      demand[j] = tokens(key, n);
+      if (!demand.every(Number.isFinite)) return Infinity;
+      var blocks = 0, small = 0;
+      demand.forEach(function (v) { blocks += Math.floor(v / 10); small += v; });
+      var big = Math.min(blocks, growth.left);
+      small -= 10 * big;
+      var tails = demand.map(function (v) { return v % 10; }).sort(function (a, b) { return b - a; });
+      for (var k = 0; k < tails.length && big < growth.left && tails[k]; k++, big++) small -= tails[k];
+      return small <= ark.left ? big + small : Infinity;
+    }
+    if (!Number.isFinite(hourBoxes(chal.left))) return Infinity;
+    var first = countToCover(chal.left, function (n) { return Number.isFinite(hourBoxes(n)); });
+    var minimum = first + hourBoxes(first);
+    // 增加定量箱只会降低小时需求；全开时的小时箱数是余下所有方案的下界。
+    var floorBoxes = hourBoxes(chal.left);
+    for (var n = first + 1; n <= chal.left && n + floorBoxes < minimum; n++) {
+      minimum = Math.min(minimum, n + hourBoxes(n));
+    }
+    return minimum;
   }
 
-  /* 快速有界求解器：方舟(三选一) + 挑战者(二选一 units) + 30天(三选一) 形态
-     shortage = 开箱顺序①挑战者全开、②固定箱按需之后的剩余缺口；固定箱明细由 fixedUsed 传入 */
-  function fastThreeTwoFlexiblePlan(boxes, shortage, needed, fixedUsed, incomePerHour, targetSteps) {
-    if (boxes.length !== 3) return null;
-    function pick(cond) { for (var i = 0; i < boxes.length; i++) if (cond(boxes[i])) return boxes[i]; return null; }
-    var three = pick(function (b) { return b.box.options.length === 3 && b.box.quantity <= 100; });
-    var two = pick(function (b) { return b.box.options.length === 2; });
-    var flex = pick(function (b) { return b !== three && b !== two; });
-    if (!three || !two || !flex) return null;
-
-    function buildOptions(box) {
-      var out = [];
-      for (var i = 0; i < box.box.options.length; i++) {
-        var opt = box.box.options[i];
-        var s = single(opt);
-        if (!s) return null;
-        out.push({ resource: s[0], value: optionValue(opt, s[0], incomePerHour), label: opt.label });
-      }
-      return out;
+  /* 整数分配：每个选项一个数量区间，同堆共享库存。按箱数预算二分，区间拆分查可行解。
+     剪枝用未取整收益和各维独享库存的上界；实际判定仍用总小时 floor + units。
+     只有证明不可达后才用尽力方案；没有按 100/101 或箱种数切换到贪心的边界。 */
+  function allocate(piles, gaps, fixedHours, inc, pref, idx, seededUnits) {
+    var options = [];
+    piles.forEach(function (pile, i) {
+      if (duplicateLabel(pile.box)) return;
+      challengerOptions(pile.box, pref, idx).forEach(function (opt) {
+        var values = RESOURCES.map(function (r) { return Math.max(0, (opt.rewards || {})[r] || 0); });
+        var units = opt.mode === "units";
+        var cap = 0;
+        RESOURCES.forEach(function (r, j) {
+          var v = values[j];
+          if (!v || (!units && rate(inc, r) <= 0)) return;
+          cap = Math.max(cap, countToCover(pile.left, function (n) {
+            return !missing(gaps, fixedHours[r] + (units ? 0 : v * n),
+              ((seededUnits && seededUnits[r]) || 0) + (units ? v * n : 0), inc, r);
+          }));
+        });
+        if (cap) options.push({ pile: i, label: opt.label, values: values, units: units, cap: cap,
+          priority: !isChallenger(pile.box) ? 1 : (opt.rewards.core_dust > 0 ? 0 : 2) });
+      });
+    });
+    var deficits = RESOURCES.map(function (r) {
+      return missing(gaps, fixedHours[r], (seededUnits && seededUnits[r]) || 0, inc, r);
+    });
+    var bestGain = RESOURCES.map(function (r, j) {
+      return options.reduce(function (m, o) { return Math.max(m, o.values[j] * (o.units ? 1 : rate(inc, r))); }, 0);
+    });
+    options.forEach(function (o) {
+      o.strength = RESOURCES.reduce(function (total, r, j) {
+        var scale = Math.min(deficits[j], bestGain[j]);
+        var value = o.values[j] * (o.units ? 1 : rate(inc, r));
+        return total + (scale ? Math.min(value, scale) / scale : 0);
+      }, 0);
+    });
+    // 已补满的溢出不增加优先级，同等贡献时让挑战者补芯尘。
+    options.sort(function (a, b) { return b.strength - a.strength || a.priority - b.priority; });
+    var gains = options.map(function (o) {
+      return RESOURCES.map(function (r, j) { return o.values[j] * (o.units ? 1 : rate(inc, r)); });
+    });
+    var byResource = RESOURCES.map(function (_, j) {
+      return options.map(function (_, i) { return i; }).filter(function (i) {
+        return gains[i][j] > 0;
+      }).sort(function (a, b) { return gains[b][j] - gains[a][j]; });
+    });
+    // 每种箱提供一组资源权重：检测共享库存不足，尤其是小时箱与 units 箱抢同一批名额时。
+    var weightSets = [];
+    function addWeights(w) {
+      if (w.some(Boolean) && !weightSets.some(function (x) { return x.join() === w.join(); })) weightSets.push(w);
     }
-    var threeOptions = buildOptions(three);
-    var twoOptions = buildOptions(two);
-    if (!threeOptions || !twoOptions) return null;
-    var flexValues = {};
-    for (var i = 0; i < flex.box.options.length; i++) {
-      var opt = flex.box.options[i];
-      var s = single(opt);
-      if (!s) return null;
-      flexValues[s[0]] = { value: optionValue(opt, s[0], incomePerHour), label: opt.label };
-    }
-
-    var best = null;
-    var q3 = three.box.quantity;
-
-    /* 二选一箱（挑战者）已在开箱顺序①消耗：它的贡献与方案条目在整个枚举里恒定，先算一次。
-       旧实现把它们放在三重循环内部，且就地改 two.left / two.choices —— 一旦循环没产出方案，
-       被改过的状态会污染后面的贪心兜底。改为只算局部量、命中方案时才回写。 */
-    var usedTwo = two.box.quantity - two.left;
-    var labels2 = {};
-    var contribTwo = C.zeroRes();
-    if (two.left > 0) {
-      usedTwo = two.box.quantity;
-      labels2[twoOptions[0].label] = two.box.quantity;
-      contribTwo[twoOptions[0].resource] += two.box.quantity * twoOptions[0].value;
-    } else {
-      Object.keys(two.choices).forEach(function (k) { labels2[k] = two.choices[k]; });
-    }
-    var R = RESOURCES;
-    var remBase = [0.0, 0.0, 0.0];
-    for (var ri = 0; ri < R.length; ri++) {
-      remBase[ri] = Math.max(0.0, (shortage[R[ri]] || 0.0) - (contribTwo[R[ri]] || 0.0));
-    }
-    var o0res = R.indexOf(threeOptions[0].resource), o0val = threeOptions[0].value;
-    var o1res = R.indexOf(threeOptions[1].resource), o1val = threeOptions[1].value;
-    var o2res = R.indexOf(threeOptions[2].resource), o2val = threeOptions[2].value;
-    var flexVal = [0.0, 0.0, 0.0];
-    for (var fi = 0; fi < R.length; fi++) {
-      flexVal[fi] = flexValues[R[fi]] ? flexValues[R[fi]].value : 0.0;
-    }
-
-    /* 枚举上界（等价裁剪）：每个箱子只贡献一种资源、成本恒为 1 个箱子，
-       因此某项投给某资源的数量超过 ceil(该资源剩余缺口 / 单箱价值) 之后全是溢出浪费，
-       永远不会出现在「总箱数最少」的解里 —— 砍掉这部分不改变最优解，只砍搜索空间。
-       旧实现固定枚举 (q3³)/6 组：方舟箱 86 个即 10.6 万组、单次求解 ≈78ms，evaluate() 全量 ≈2s。 */
-    function capOf(res, val) {
-      if (res < 0 || !(val > 0)) return 0;
-      var need = remBase[res];
-      if (need <= 1e-6) return 0;
-      return Math.min(q3, Math.ceil(need / val));
-    }
-    var cap0 = capOf(o0res, o0val);
-    var cap1 = capOf(o1res, o1val);
-    var cap2 = capOf(o2res, o2val);
-
-    for (var count0 = 0; count0 <= cap0; count0++) {
-      for (var count1 = 0; count1 <= cap1 && count0 + count1 <= q3; count1++) {
-        var add0 = count0 * o0val, add1 = count1 * o1val;
-        var used01 = count0 + count1;
-        for (var count2 = 0; count2 <= cap2 && used01 + count2 <= q3; count2++) {
-          var used3 = used01 + count2;
-          if (best && used3 + usedTwo >= best.boxes_used) continue;   // 还没加 flex 就已经不更优
-          var add2 = count2 * o2val;
-          var rem0 = remBase[0], rem1 = remBase[1], rem2 = remBase[2];
-          if (o0res === 0) rem0 -= add0; else if (o0res === 1) rem1 -= add0; else if (o0res === 2) rem2 -= add0;
-          if (o1res === 0) rem0 -= add1; else if (o1res === 1) rem1 -= add1; else if (o1res === 2) rem2 -= add1;
-          if (o2res === 0) rem0 -= add2; else if (o2res === 1) rem1 -= add2; else if (o2res === 2) rem2 -= add2;
-          if (rem0 < 0) rem0 = 0;
-          if (rem1 < 0) rem1 = 0;
-          if (rem2 < 0) rem2 = 0;
-
-          var flexCounts = [0, 0, 0];
-          var flexUsed = 0;
-          var possible = true;
-          var rems = [rem0, rem1, rem2];
-          for (var k = 0; k < 3; k++) {
-            if (rems[k] <= 1e-6) continue;
-            var fv = flexVal[k];
-            if (!(fv > 0)) { possible = false; break; }
-            var cntF = Math.ceil(rems[k] / fv);
-            flexCounts[k] = cntF;
-            flexUsed += cntF;
+    var byPile = piles.map(function (_, p) {
+      return RESOURCES.map(function (_, j) {
+        return gains.reduce(function (max, gain, i) { return options[i].pile === p ? Math.max(max, gain[j]) : max; }, 0);
+      });
+    });
+    byPile.forEach(function (vals) {
+      var w = vals.map(function (v) { return v ? 1 / v : 0; });
+      addWeights(w);
+      byPile.forEach(function (other) {
+        for (var j = 0; j < 3; j++) {
+          for (var k = j + 1; k < 3; k++) {
+            if (!other[j] || !other[k]) continue;
+            if (w[j]) { var a = w.slice(); a[k] = w[j] * other[j] / other[k]; addWeights(a); }
+            if (w[k]) { var b = w.slice(); b[j] = w[k] * other[k] / other[j]; addWeights(b); }
           }
-          if (!possible || flexUsed > flex.box.quantity) continue;
-          var total = used3 + usedTwo + flexUsed;
-          if (best && total >= best.boxes_used) continue;
-
-          var labels3 = {};
-          labels3[threeOptions[0].label] = count0;
-          labels3[threeOptions[1].label] = count1;
-          labels3[threeOptions[2].label] = count2;
-          var labelsFlex = {};
-          Object.keys(flexValues).forEach(function (r) {
-            var ix = R.indexOf(r);
-            labelsFlex[flexValues[r].label] = ix >= 0 ? flexCounts[ix] : 0;
-          });
-          best = {
-            target_steps: targetSteps, needed: needed,
-            fixed_used: fixedUsed,
-            selectable: [
-              { name: two.box.name, used: usedTwo, keep: two.box.quantity - usedTwo, choices: labels2 },
-              { name: three.box.name, used: used3, keep: three.box.quantity - used3, choices: labels3 },
-              { name: flex.box.name, used: flexUsed, keep: flex.box.quantity - flexUsed, choices: labelsFlex },
-            ],
-            boxes_used: total,
-            remaining_shortage: { credit: 0.0, battle_data: 0.0, core_dust: 0.0 },
-            feasible: true,
-          };
         }
+      });
+    });
+    var weights = weightSets.map(function (w) {
+      var weighted = gains.map(function (gain) {
+        return gain.reduce(function (sum, v, j) { return sum + v * w[j]; }, 0);
+      });
+      return { weights: w, gains: weighted, order: options.map(function (_, i) { return i; })
+        .sort(function (a, b) { return weighted[b] - weighted[a]; }) };
+    });
+    var singleOnly = options.every(function (o) { return o.values.filter(function (v) { return v > 0; }).length === 1; });
+    var baseHours = RESOURCES.map(function (r) { return fixedHours[r]; });
+    var baseUnits = RESOURCES.map(function (r) { return (seededUnits && seededUnits[r]) || 0; });
+    var inventory = piles.map(function (p) { return p.left; });
+    var zero = options.map(function () { return 0; });
+    var caps = options.map(function (o) { return o.cap; });
+
+    function search(lo, hi, budget) {
+      var left = inventory.slice(), hours = baseHours.slice(), units = baseUnits.slice(), spare = budget;
+      for (var i = 0; i < options.length; i++) {
+        var o = options[i], n = lo[i];
+        left[o.pile] -= n;
+        spare -= n;
+        if (spare < 0 || left[o.pile] < 0) return null;
+        if (!n) continue;
+        for (var j = 0; j < RESOURCES.length; j++) (o.units ? units : hours)[j] += n * o.values[j];
       }
+      var needs = RESOURCES.map(function (r, j) { return missing(gaps, hours[j], units[j], inc, r); });
+      if (!needs.some(Boolean)) return lo;
+      if (!spare) return null;
+
+      var extra = options.map(function (o, i) { return Math.min(hi[i] - lo[i], spare, left[o.pile]); });
+      var rawNeeds = RESOURCES.map(function (r, j) {
+        // 上界比较要比重放更宽松：给 floor 尾差、达标容差和累加保留余量。
+        var gap = gaps[r] || 0, current = hours[j] * rate(inc, r) + units[j];
+        var margin = 2 * EPS + Math.max(gap, current) * Number.EPSILON * (options.length + 2);
+        return Math.max(0, gap - current - margin);
+      });
+      for (var w = 0; w < weights.length; w++) {
+        var bound = weights[w], wanted = rawNeeds.reduce(function (sum, v, j) { return sum + v * bound.weights[j]; }, 0);
+        var available = left.slice(), slots = spare;
+        for (var k = 0; k < bound.order.length && slots && wanted > EPS; k++) {
+          var b = bound.order[k], pile = options[b].pile;
+          var n = Math.min(extra[b], available[pile], slots);
+          wanted -= n * bound.gains[b];
+          available[pile] -= n;
+          slots -= n;
+        }
+        if (wanted > EPS) return null;
+      }
+      var minTotal = 0;
+      for (var j = 0; j < RESOURCES.length; j++) {
+        if (!needs[j]) continue;
+        var r = RESOURCES[j];
+        // 不取整的收益是上界；保留未用的小时小数，避免把 floor 的进位剪掉。
+        var need = (gaps[r] || 0) - (hours[j] * rate(inc, r) + units[j]);
+        if (need <= EPS) continue;
+        var leftForResource = left.slice(), free = spare, count = 0;
+        var list = byResource[j];
+        for (var k = 0; k < list.length && free && need > EPS; k++) {
+          var ix = list[k], opt = options[ix], v = gains[ix][j];
+          var cap = Math.min(extra[ix], leftForResource[opt.pile], free);
+          var take = countToCover(cap, function (n) { return need - n * v <= EPS; });
+          need -= take * v;
+          leftForResource[opt.pile] -= take;
+          free -= take;
+          count += take;
+        }
+        if (need > EPS) return null;
+        minTotal = singleOnly ? minTotal + count : Math.max(minTotal, count);
+        if (minTotal > spare) return null;
+      }
+
+      var pick = options.findIndex(function (o, i) {
+        return extra[i] && o.values.some(function (v, j) {
+          return v > 0 && needs[j] && (o.units || rate(inc, RESOURCES[j]) > 0);
+        });
+      });
+      if (pick < 0) return null;
+      var mid = lo[pick] + Math.floor(extra[pick] / 2);
+      var lower = lo.slice(), upper = hi.slice();
+      lower[pick] = mid + 1;
+      upper[pick] = mid;
+      // 同箱数时优先让挑战者补芯尘，战斗方向若无必要则保留库存。
+      if (options[pick].priority === 2) return search(lo, upper, budget) || search(lower, hi, budget);
+      return search(lower, hi, budget) || search(lo, upper, budget);
     }
-    /* 命中方案后回写二选一箱的消耗状态（与旧行为一致：供后续条目汇总） */
-    if (best && two.left > 0) {
-      two.left = 0;
-      two.choices[twoOptions[0].label] = two.box.quantity;
+
+    var limit = inventory.reduce(function (a, b) { return a + b; }, 0);
+    var minimum = standardMinimum(piles, gaps, fixedHours, inc, pref, idx, seededUnits);
+    // 用原搜索顺序重建最少箱方案，保留同箱数时的既有择优顺序。
+    if (Number.isFinite(minimum)) {
+      var exact = search(zero, caps, minimum);
+      if (exact) return makeRows(piles, options, exact);
     }
-    return best;
+    var best = minimum === Infinity ? null : search(zero, caps, limit);
+    if (best) {
+      var lo = 0, hi = best.reduce(function (a, b) { return a + b; }, 0);
+      while (lo < hi) {
+        var mid = lo + Math.floor((hi - lo) / 2);
+        var hit = search(zero, caps, mid);
+        if (!hit) lo = mid + 1;
+        else { best = hit; hi = hit.reduce(function (a, b) { return a + b; }, 0); }
+      }
+      return makeRows(piles, options, best);
+    }
+
+    // 不可达：按能补的实际缺口选用同一套合法库存，仅用于展示尽力后的缺口。
+    var counts = zero.slice(), left = inventory.slice(), hours = baseHours.slice(), units = baseUnits.slice();
+    while (true) {
+      var pick = -1, take = 0, score = 0;
+      options.forEach(function (o, i) {
+        var cap = Math.min(o.cap - counts[i], left[o.pile]), maxTake = 0, gain = 0, rawGain = 0;
+        if (!cap) return;
+        RESOURCES.forEach(function (r, j) {
+          var v = o.values[j], rest = missing(gaps, hours[j], units[j], inc, r);
+          if (!v || !rest || (!o.units && rate(inc, r) <= 0)) return;
+          var shortageAfter = function (n) {
+            return missing(gaps, hours[j] + (o.units ? 0 : v * n), units[j] + (o.units ? v * n : 0), inc, r);
+          };
+          var n = countToCover(cap, function (n) { return !shortageAfter(n); });
+          maxTake = Math.max(maxTake, n);
+          gain += (rest - shortageAfter(n)) / (rate(inc, r) || 1);
+          rawGain += Math.min(rest, gains[i][j] * n) / (rate(inc, r) || 1);
+        });
+        // 单堆的零整数收益可能与下一堆的小时合并进位，不能一概丢弃。
+        var value = (gain || rawGain) / maxTake;
+        if (maxTake && value > score) { pick = i; take = maxTake; score = value; }
+      });
+      if (pick < 0) break;
+      var chosen = options[pick];
+      left[chosen.pile] -= take;
+      counts[pick] += take;
+      chosen.values.forEach(function (v, j) { (chosen.units ? units : hours)[j] += take * v; });
+    }
+    return makeRows(piles, options, counts);
   }
 
-  /* 目标不可达时的「最优均衡」回退方案
-     直接按目标等级调用 optimizeSelectableForTarget 时，若不可达会退化成「把全部自选箱
-     堆给最难补的那一项」（贪心按 remaining/value 比值的自然结果），该分配既不能最大化
-     可达等级、剩余缺口也偏悲观。
-     本函数二分「联合优化器能达成的最大步数」，返回该步数下的方案：
-       { found, steps, plan } —— found=false 表示连 1 级都开不出来。
-     仅在目标不可达时调用（调用方已知 feasible=false），避免与 immediateLevels 的
-     外层二分叠加造成 O(log²) 重复枚举。 */
-  function bestEffortPlan(snapshot, baseResources, targetSteps, incomePerHour) {
-    var hi = Math.max(0, targetSteps - 1);
-    if (hi <= 0) return { found: false, steps: 0, plan: null };
-    var lo = 1, best = null;
+  function makePiles(boxes) {
+    return boxes.map(function (box, i) {
+      return { box: box, left: stock(box.quantity), index: i, choices: {} };
+    }).filter(function (p) { return p.left > 0; }).sort(function (a, b) {
+      return Number(isChallenger(b.box)) - Number(isChallenger(a.box)) || a.index - b.index;
+    });
+  }
+  function makeRows(piles, options, counts) {
+    var rows = piles.map(function (p) {
+      var used = Object.keys(p.choices).reduce(function (sum, label) { return sum + p.choices[label]; }, 0);
+      return { name: p.box.name, used: used, keep: stock(p.box.quantity) - used, choices: Object.assign({}, p.choices) };
+    });
+    options.forEach(function (o, i) {
+      var n = counts[i], row = rows[o.pile];
+      if (!n) return;
+      row.choices[o.label] = (row.choices[o.label] || 0) + n;
+      row.used += n;
+      row.keep -= n;
+    });
+    return rows;
+  }
+
+  /* 底盘由调用方给齐；这里不再叠加等待收益或推图收益。 */
+  function optimizeSelectableForTarget(snapshot, baseResources, targetSteps, inc, chalForceIdx) {
+    var needed = C.costForLevels(snapshot, snapshot.current_sync_level, targetSteps);
+    var unsafe = (snapshot.selectable_boxes || []).some(duplicateLabel);
+    var gaps = subtract(needed, baseResources);
+    var piles = makePiles(snapshot.selectable_boxes || []), groups = fixedGroups(snapshot.fixed_boxes);
+    var hours = hoursOfFixed(groups);
+    var selectable = unsafe ? [] : allocate(piles, gaps, hours, inc, snapshot.challenger_pref, chalForceIdx);
+    var contrib = collect(piles, selectable);
+    var fixed = fillFixed(groups, gaps, inc, contrib.hours, contrib.units);
+    var plan = finish(piles, selectable, fixed.used, fixedBoxResources(snapshot, inc), gaps, needed, inc, targetSteps);
+    if (unsafe) { plan.feasible = false; plan.error = "自选箱存在重复选项标签，拒绝重复计奖"; }
+    return plan;
+  }
+
+  /* 旧快速入口：shortage 是传入明细已消费后的缺口，left 才是剩余库存。
+     继续按原签名返回可达方案或 null，但共享同一个求解器，不写回调用者的箱堆。 */
+  function fastThreeTwoFlexiblePlan(boxes, shortage, needed, fixedUsed, inc, targetSteps) {
+    var piles = makePiles(boxes.map(function (p) { return p.box; }));
+    if (piles.length !== 3 || boxes.some(function (p) { return duplicateLabel(p.box); })) return null;
+    for (var i = 0; i < piles.length; i++) {
+      var p = piles[i], source = boxes[p.index];
+      p.choices = Object.assign({}, source.choices);
+      p.left = stock(source.left);
+      var labels = Object.keys(p.choices);
+      if (labels.some(function (key) {
+        return p.choices[key] !== stock(p.choices[key]) || !(p.box.options || []).some(function (o) { return o.label === key; });
+      })) return null;
+      var used = labels.reduce(function (sum, key) { return sum + p.choices[key]; }, 0);
+      if (used + p.left !== stock(p.box.quantity)) return null;
+      if (source.locked) p.left = 0;
+    }
+    var seed = collect(piles, makeRows(piles, [], []));
+    var fixedHours = hoursOfFixed(fixedGroups(fixedUsed));
+    var gaps = C.zeroRes();
+    RESOURCES.forEach(function (r) {
+      fixedHours[r] += seed.hours[r];
+      gaps[r] = (shortage[r] || 0) + hourYield(fixedHours[r], inc, r) + seed.units[r];
+    });
+    var selectable = allocate(piles, gaps, fixedHours, inc, undefined, undefined, seed.units);
+    var plan = finish(piles, selectable, fixedUsed, undefined, gaps, needed, inc, targetSteps);
+    return plan.feasible ? plan : null;
+  }
+
+  function bestEffortPlan(snapshot, baseResources, targetSteps, inc) {
+    var lo = 1, hi = Math.max(0, targetSteps - 1), best = null;
     while (lo <= hi) {
-      var mid = Math.floor((lo + hi) / 2);
-      var p = optimizeSelectableForTarget(snapshot, baseResources, mid, incomePerHour);
-      if (p && p.feasible) { best = p; best.target_steps = mid; lo = mid + 1; }
+      var mid = lo + Math.floor((hi - lo) / 2);
+      var p = optimizeSelectableForTarget(snapshot, baseResources, mid, inc);
+      if (p.feasible) { best = p; lo = mid + 1; }
       else hi = mid - 1;
     }
     return best ? { found: true, steps: best.target_steps, plan: best } : { found: false, steps: 0, plan: null };

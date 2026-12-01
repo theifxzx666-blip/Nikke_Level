@@ -304,6 +304,7 @@
     // 把公告里的「最后一天」填这里，状态、计入区间、收益全按它算。
     var de = document.createElement("input");
     de.type = "date"; de.className = "ev-end";
+    de.setAttribute("aria-label", "活动最后一天");
     de.value = a.end_date || "";
     de.title = "最后一天（可留空 = 按模板天数推算）。官方公告通常写「~12/9 03:59」，那最后一天就填 12/9 的前一天 12/8；强更顺延同理按公告填。";
     // 活动状态（R25）：未开始 / 即将上线 / 剩余 N 天 / 已结束 —— 基准日 = 本机今天（不是数据日期）
@@ -339,13 +340,24 @@
     var sched;
     try { sched = EV.schedule({ recorded_at: t0, activities: acts }); }
     catch (e) { box.textContent = "活动参数异常：" + e.message; refreshActivityStatus(null); return; }
-    if (!sched.dates.length) {
-      box.innerHTML = "已计入 <b>0</b> 天：所填活动均已结束（或尚未进入计入区间）。已到手的奖励请直接填进上方箱量。";
-      refreshActivityStatus(sched);   // 一条都没计入时状态徽章也得刷新，否则停在旧文案
-      return;
-    }
     refreshActivityStatus(sched);
-    renderEventTotals(box, sched);
+    if (!sched.dates.length) {
+      box.innerHTML = sched.meta.some(function (m) { return m.error; })
+        ? "已计入 <b>0</b> 天：当前没有可计入的活动收益。"
+        : "已计入 <b>0</b> 天：所填活动均已结束（或尚未进入计入区间）。已到手的奖励请直接填进上方箱量。";
+    } else {
+      renderEventTotals(box, sched);
+    }
+    showActivityErrors(box, sched.meta);
+  }
+
+  function showActivityErrors(box, meta) {
+    meta.forEach(function (m) {
+      if (!m.error) return;
+      var warning = el("p", undefined, "summary-warn");
+      warning.textContent = "「" + (m.label || m.template) + "」：" + m.error;
+      box.appendChild(warning);
+    });
   }
 
   function renderForm() {
@@ -778,7 +790,7 @@
   }
 
   /* ---------- 构建 snapshot + 计算 ---------- */
-  function buildSnapshot() {
+  function buildSnapshot(currentLevel) {
     var f = collectForm();
     var income = { credit: C.parseRate(f.credit_rate), battle_data: C.parseRate(f.battle_rate), core_dust: C.parseRate(f.dust_rate) };
     var futureIncome = { credit: C.parseRate(f.future_credit), battle_data: C.parseRate(f.future_battle), core_dust: C.parseRate(f.future_dust) };
@@ -821,18 +833,17 @@
     var perLevel = { credit: 0, battle_data: 0, core_dust: 0 };
     var hasManual = f.cost_credit || f.cost_battle || f.cost_dust;
     if (hasManual) {
-      var curLvl = parseInt(f.current, 10) || 0;
-      var t = tierValue(COST_TIERS, curLvl);
+      var t = tierValue(COST_TIERS, currentLevel);
       perLevel.credit = f.cost_credit ? C.num(f.cost_credit, 0) : (t ? t.credit : 0);
       perLevel.battle_data = f.cost_battle ? C.num(f.cost_battle, 0) : (t ? t.battle_data : 0);
       perLevel.core_dust = f.cost_dust ? C.num(f.cost_dust, 0) : (t ? t.core_dust : 0);
       // 手填仅覆盖当前等级所在档位（[档起点, 下一档起点)）；跨入更高档仍按内置档位表逐级递增，与游戏阶梯判定一致
-      var at = tierValueAt(COST_TIERS, curLvl);
+      var at = tierValueAt(COST_TIERS, currentLevel);
       if (at) {
         perLevel.overrideStart = at.level;
         perLevel.overrideEnd = Infinity;
         for (var oi = 0; oi < COST_TIERS.length; oi++) {
-          if (COST_TIERS[oi].level > curLvl) { perLevel.overrideEnd = COST_TIERS[oi].level; break; }
+          if (COST_TIERS[oi].level > currentLevel) { perLevel.overrideEnd = COST_TIERS[oi].level; break; }
         }
       }
     }
@@ -853,7 +864,7 @@
     var openDate = f.future_open ? new Date(f.future_open + "T00:00:00") : null;
     var snap = {
       recorded_at: f.recorded ? new Date(f.recorded + "T00:00:00") : new Date(),
-      current_sync_level: parseInt(f.current, 10) || 474,
+      current_sync_level: currentLevel,
       target_sync_level: parseInt(f.target, 10) || 481,
       alternate_target_level: parseInt(f.alternate, 10) || 501,
       base_level: parseInt(f.base, 10) || 483,
@@ -942,120 +953,21 @@
   }
   // naturalDaysOf 当前未在渲染中使用（达成判断改为「全箱梭哈也无法达成」口径）；保留供后续扩展
 
-  /* 开箱方案文本（开箱顺序：①挑战者全开 → ②固定箱按需 → ③自选箱分配；固定箱明细见表格） */
-  function boxPlanText(plan, reached) {
-    // 目标已达成或无开箱方案：显示「无需开箱」+ 原因
-    if (!plan || !plan.length || plan.every(function (p) { return !p.used; })) {
-      return reached ? "无需开箱（资源已足够）" : "无需开箱（等待自然增长）";
-    }
-    var chal = (plan || []).filter(function (p) { return p.name.indexOf("挑战") >= 0 && p.used > 0; })[0] || null;
-    var parts = [];
-    /* 2026-11-20：挑战者箱必须写清「选哪项资源」，否则自动择优看起来像没生效 */
-    if (chal) {
-      var pick0 = Object.keys(chal.choices || {}).filter(function (k) { return chal.choices[k]; }).join("、");
-      parts.push("挑战者成长宝箱全开" + (pick0 ? "（选 " + pick0 + "）" : ""));
-    }
-    plan.forEach(function (p) {
-      if (p.used > 0 && p.name.indexOf("挑战") < 0) {
-        var det = Object.keys(p.choices || {}).filter(function (k) { return p.choices[k]; })
-          .map(function (k) { return k + " x" + p.choices[k]; }).join("+");
-        parts.push(p.name + " x" + p.used + (det ? "（" + det + "）" : ""));
-        }
-      });
-    return parts.length ? parts.join("；") : "无需开箱（资源已足够）";
-  }
-
-  /* 开箱达成目标统计方案：开箱顺序 ①挑战者成长宝箱全开 → ②固定小时箱按需 → ③方舟/30天箱按需
-     层级判断：①裸资源够 ②+挑战者够 ③+固定箱按需够 ④+自选箱够 ⑤梭哈不够
-     口径（2026-10-14 统一）：**推图收益只在未来（开放日）口径计入，且只计一次**；
-     现状口径一律不含（铁律 5）。此前 boxes.js 内部又叠了一次 → ×2，导致「达成目标方案」
-     凭空多出一份推图收益、漏开信用点箱。 */
+  /* 可达性、固定箱数量和自选箱分配都以同一份最终方案为准。 */
   function planByLevels(result, snap, tgt, future) {
-    var pr = result.per_resource;
-    var prefix = future ? "future_" : "";
-    function minL(p) { return Math.min(p.credit, p.battle_data, p.core_dust); }
-    var bare = pr[prefix + "bare"], fixed = pr[prefix + "fixed"];
+    var mode = future ? "future" : "now";
+    var target = S.planForTarget(snap, tgt, mode);
     var maxLv = future ? result.future_main_story.result.level : result.selectable.level;
-    var immediate = future ? ("开放日即达（" + localDateStr(result.future_main_story.open_at) + "）") : "立即可达（今天）";
-    var income = future ? (snap.future_income_per_hour || snap.income_per_hour) : snap.income_per_hour;
-    // 口径快照：未来 = 开放日快照（含等待期自然积累 / 活动箱 / 月卡箱）；现状 = 表单快照
-    var s2 = (future && result.future_main_story.projected_snapshot) ? result.future_main_story.projected_snapshot : snap;
-    // 完整底盘：现状=裸资源（不含推图收益）；未来=裸资源+等待期积累+推图收益 ×1
-    var baseRes = future ? C.addRes(s2.bare_resources, snap.stage_clear_resources || {}) : s2.bare_resources;
-    var steps = Math.max(0, tgt - snap.current_sync_level);
-    // ① 当前资源储备已足够
-    if (minL(bare) >= tgt) return { days: "0", date: immediate, plan: "无需开箱（当前资源已足够）" };
-    // ② 挑战者成长宝箱（开箱顺序①，固定数值奖励）全开即可达成
-    var chalRes = B.challengerUnitsResources(s2);
-    var lvChal = snap.current_sync_level + C.affordableLevels(C.addRes(baseRes, chalRes), s2, snap.current_sync_level);
-    if (lvChal >= tgt) {
-      var plan2 = S.planForTarget(snap, tgt, future ? "future" : "now");
-      var n2 = 0;
-      ((plan2 && plan2.selectable) || []).forEach(function (p) { if (p.name.indexOf("挑战") >= 0) n2 = Math.max(n2, p.used); });
-      /* 2026-11-20：chalRes 是按「挑战者选第一项」预扣的，而求解器 auto 可能选另一项。
-         只有求解器自己也判定可行时才敢说「只开挑战者即可达成」，否则会给出做不到的方案。 */
-      if (n2 > 0 && plan2 && plan2.feasible) {
-        return { days: "0", date: immediate,
-          plan: "只开挑战者成长宝箱（" + n2 + " 个）即可达成（固定小时箱与方舟/30天箱无需开启）",
-          selectablePlan: plan2 ? plan2.selectable : null };
-      }
-    }
-    // ③ 挑战者全开 + 固定小时箱按需开启即可达成
-    if (minL(fixed) >= tgt) {
-      var need = B.fixedBoxesNeeded(s2, baseRes, steps, income, chalRes);
-      /* 同 ②：预扣是按第一项算的，必须确认「按此方案开完后真的没有缺口」才敢下结论 */
-      var leftGap = need.remaining_shortage || {};
-      var covered = C.RESOURCES.every(function (r) { return (leftGap[r] || 0) <= 1e-6; });
-      if (covered) {
-        /* 箱数只在表尾说一次（原来这里和「共需开启固定小时箱 N 个」重复了）；
-           挑战者选了哪项必须显式写出来，否则「自动择优」看起来像没生效。
-           选择结果直接取求解器 —— 它和本分支用的是同一套择优口径。 */
-        var pl = S.planForTarget(snap, tgt, future ? "future" : "now");
-        var sell = (pl && pl.selectable) ? pl.selectable : null;
-        var chalUsed = [];
-        if (sell) {
-          chalUsed = sell.filter(function (p) { return p.used > 0 && p.name.indexOf("挑战") >= 0; });
-        }
-        var pickTxt = "";
-        if (chalUsed.length) {
-          pickTxt = Object.keys(chalUsed[0].choices || {}).filter(function (k) { return chalUsed[0].choices[k]; }).join("、");
-        }
-        /* 固定箱表格 + 挑战者卡片都在下面，这里只补一句「哪些箱没动」，不复述数量 */
-        return { days: "0", date: immediate,
-          plan: chalUsed.length
-            ? "方舟 / 30天成长补给箱无需开启"
-            : ("挑战者成长宝箱全开" + (pickTxt ? "（选 " + pickTxt + "）" : "")),
-          fixedNeed: need.used || {},
-          selectablePlan: chalUsed.length ? chalUsed : null };
-      }
-    }
-    // ④ 全箱梭哈可达成：按「当前正在渲染的这个目标等级」现算开够即停方案
-    //   （此前误用 target_selectable_* —— 那是按「目标同步器等级」预计算的，导致「后续追求目标等级」显示的是别个目标的方案）
-    if (maxLv >= tgt) {
-      var plan = S.planForTarget(snap, tgt, future ? "future" : "now");
-      var arr = plan ? plan.selectable : null;
-      /* planVerbose：这句话把每个箱子的分配又列了一遍，而下面已有箱子卡片 + 表格，
-         用户明确要求「底下有方案了，不用再重复说明」→ 有卡片时不渲染文字 */
-      return { days: "0", date: immediate, plan: boxPlanText(arr, true), planVerbose: true,
-        selectablePlan: arr, fixedNeed: plan ? plan.fixed_used : null };
-    }
-    // ⑤ 全资源投入也无法达成：给「最优均衡能到的最高等级」方案 + 智能配平缺口
-    var gap = tgt - maxLv;
-    var be = B.bestEffortPlan(s2, baseRes, steps, income);
-    var beLv = be.found ? (snap.current_sync_level + be.steps) : snap.current_sync_level;
-    /* 不可达才需要「智能配平缺口」：这一跑本来就是为了出缺口，不是额外开销 */
-    var gapPlan = S.planForTarget(snap, tgt, future ? "future" : "now");
-    return { days: "-", date: "全箱梭哈也无法达成", gapPlan: gapPlan,
-      plan: "全资源投入后仍差 " + gap + " 级（全箱梭哈上限 " + maxLv + " 级，需补充资源）",
-      fixedNeed: (be.found && be.plan) ? be.plan.fixed_used : null,
-      selectablePlan: (be.found && be.plan) ? be.plan.selectable : null,
-      bestEffort: { found: be.found, level: beLv, steps: be.steps } };
+    // 不可达时，目标方案只用来展示缺口；可执行的明细取最高可达等级的方案。
+    var best = !target.feasible && maxLv > snap.current_sync_level && maxLv < tgt
+      ? S.planForTarget(snap, maxLv, mode) : null;
+    return { target: target, best: best && best.feasible ? best : null, maxLv: maxLv };
   }
 
   /* 智能配平后的资源缺口（只有目标不可达时才展示）
      口径与旧「三资源配平诊断」的区别：
        - 旧口径：把**全部自选箱都给同一项**，衡量「单项资源上限」→ 三项会同时报缺，纯乐观上限；
-       - 新口径：按求解器在**目标等级**下的最优分配（挑战者首选 → 固定箱按需 → 自选箱按缺口配平），
+       - 新口径：直接读取求解器在**目标等级**下的最终分配，
          给出「目标累计消耗 / 智能配平可用 / 缺口 / 折合 1H 箱」——这是真正要补的量。
      可达时这张表全是 0，属噪音，故不再渲染（2026-11-20 用户要求移除）。 */
   function gapTable(plan, income) {
@@ -1096,7 +1008,7 @@
     var capLines = [
       "① 当前同步器等级：当前等级（" + snap.current_sync_level + "）；仅用现有资源（不含新主线推图收益·不开箱）还可升到 " + result.bare.level + "。",
       "② 仅使用固定小时箱：只开固定小时箱能达到的等级（已计入成长套组）；",
-      "③ 全箱梭哈：按开箱顺序（挑战者成长宝箱全开 → 固定小时箱 → 自选箱）全部消耗能达到的等级；",
+      "③ 全箱梭哈：把现有箱子纳入方案，按需开箱能达到的最高等级；",
       "④ 自然升级（不开箱）：完全不开箱，" + fmtDays(result.no_box.days) + " 天到目标 " + result.no_box.target + "。",
     ];
     var es = result.event_summary;
@@ -1122,7 +1034,7 @@
     var wrap = el("div", "", "target-card");
     var tgtTitle = el("div", "达成目标方案", "target-title");
     wrap.appendChild(tgtTitle);
-    boxOrderInfo(tgtTitle, wrap, "开箱顺序（达成目标）");
+    boxOrderInfo(tgtTitle, wrap, "开箱明细说明（达成目标）");
     var targets = [
       { lv: snap.target_sync_level, name: "目标同步器等级" },
       { lv: snap.alternate_target_level, name: "后续追求目标等级" }
@@ -1132,65 +1044,57 @@
     var incFut = snap.future_income_per_hour || snap.income_per_hour;
     var futDate = result.future_main_story.open_at ? localDateStr(result.future_main_story.open_at) : "";
 
-    /* 方案明细：固定小时箱按需明细 + 自选箱卡片（挑战者的资源选择写在卡片里） */
-    function pushDetail(b, p) {
-      if (p.fixedNeed && Object.keys(p.fixedNeed).length) b.appendChild(fixedPlanTable(p.fixedNeed));
-      var sel = p.selectablePlan;
-      if (sel && sel.some(function (x) { return x.used > 0; })) b.appendChild(selectableBoxTable(sel));
+    function pushDetail(b, plan) {
+      var hasFixed = Object.keys(plan.fixed_used || {}).length > 0;
+      var hasSelectable = (plan.selectable || []).some(function (x) { return x.used > 0; });
+      if (!hasFixed && !hasSelectable) b.appendChild(el("div", "无需开箱（资源已足够）", "sb-text"));
+      if (hasFixed) b.appendChild(fixedPlanTable(plan.fixed_used));
+      if (hasSelectable) b.appendChild(selectableBoxTable(plan.selectable));
     }
-    /* 只有不可达才出这张表；planByLevels 的 ⑤ 分支已把求解结果带回 gapPlan */
-    function pushGap(b, p, income) {
-      if (!p.gapPlan || p.gapPlan.feasible) return;
+    function pushGap(b, p, income, label) {
       b.appendChild(el("div", "智能配平后的资源缺口", "sb-plan"));
-      b.appendChild(gapTable(p.gapPlan, income));
+      b.appendChild(gapTable(p.target, income));
+      if (p.best) {
+        b.appendChild(el("div", label + "最优均衡开箱（最多到 同步器 " + p.maxLv + " 级）", "sb-big"));
+        pushDetail(b, p.best);
+      }
     }
 
     targets.forEach(function (t, ti) {
       /* tone-0 / tone-1 交替：两个目标各成一个色块，避免连成一片 */
       var b = el("div", "", "summary-block tone-" + (ti % 2));
       var np = planByLevels(result, snap, t.lv, false);
-      var nowOk = np.days !== "-";
-      var fp = null, fOk = false;
-      if (futureAvail) { fp = planByLevels(result, snap, t.lv, true); fOk = fp.days !== "-"; }
+      var nowOk = np.target.feasible;
 
-      /* 目标等级旁一个 √ / × 就够说明可达性（原来那行「现状可达（立即可达（今天））」纯属复述） */
       var head = el("div", t.name + " " + t.lv, "sb-head");
       var mark = el("span", nowOk ? "✓" : "×", "sb-mark " + (nowOk ? "ok" : "no"));
-      mark.title = nowOk ? ("现状可达 · " + np.date) : "现状不可达";
+      mark.title = nowOk ? "现状可达 · 立即可达（今天）" : "现状不可达";
       head.appendChild(mark);
       b.appendChild(head);
 
       /* ① 现状可达：直接给方案，不摆诊断 */
       if (nowOk) {
-        if (np.plan && !np.planVerbose) b.appendChild(el("div", np.plan, "sb-text"));
-        pushDetail(b, np);
+        pushDetail(b, np.target);
         wrap.appendChild(b);
         return;
       }
 
       /* ② 现状不可达：先报上限与缺口，再给「现有箱量能到哪」的方案 */
-      b.appendChild(el("div", "现状不可达：全箱梭哈上限 <b>同步器 " + result.selectable.level +
-        "</b> 级，距目标还差 " + Math.max(0, t.lv - result.selectable.level) + " 级。", "sb-text"));
-      pushGap(b, np, incNow);
-      if (np.bestEffort && np.bestEffort.found) {
-        b.appendChild(el("div", "现状最优均衡开箱（最多到 同步器 " + np.bestEffort.level + " 级）", "sb-big"));
-        pushDetail(b, np);
-      }
+      b.appendChild(el("div", np.maxLv < t.lv
+        ? "现状不可达：全箱梭哈上限 <b>同步器 " + np.maxLv + "</b> 级，距目标还差 " + (t.lv - np.maxLv) + " 级。"
+        : "现状不可达：请看下方资源缺口。", "sb-text"));
+      pushGap(b, np, incNow, "现状");
 
       /* ③ 再谈开放日口径 */
-      if (futureAvail && fp) {
-        if (fOk) {
+      if (futureAvail) {
+        var fp = planByLevels(result, snap, t.lv, true);
+        if (fp.target.feasible) {
           b.appendChild(el("div", "开放日（" + futDate + "）可达", "sb-big"));
-          if (fp.plan && !fp.planVerbose) b.appendChild(el("div", fp.plan, "sb-text"));
-          pushDetail(b, fp);
+          pushDetail(b, fp.target);
         } else {
-          b.appendChild(el("div", "开放日（" + futDate + "）也不可达：上限 <b>同步器 " +
-            result.future_main_story.result.level + "</b> 级。", "sb-text"));
-          pushGap(b, fp, incFut);
-          if (fp.bestEffort && fp.bestEffort.found) {
-            b.appendChild(el("div", "开放日最优均衡开箱（最多到 同步器 " + fp.bestEffort.level + " 级）", "sb-big"));
-            pushDetail(b, fp);
-          }
+          b.appendChild(el("div", "开放日（" + futDate + "）也不可达：" + (fp.maxLv < t.lv
+            ? "上限 <b>同步器 " + fp.maxLv + "</b> 级。" : "请看下方资源缺口。"), "sb-text"));
+          pushGap(b, fp, incFut, "开放日");
         }
       }
       wrap.appendChild(b);
@@ -1216,13 +1120,13 @@
     if (!es || (!es.meta || !es.meta.length)) return;
 
     if (!es.available) {
-      var msgs = (es.meta || []).map(function (m) {
-        if (m.error) return "「" + (m.label || m.template) + "」模板数据异常：" + esc(m.error);
-        return "「" + (m.label || m.template) + "」" + (m.start || "-") + " ~ " + (m.end || "-") +
+      var msgs = es.meta.filter(function (m) { return !m.error; }).map(function (m) {
+        return "「" + esc(m.label || m.template) + "」" + esc(m.start || "-") + " ~ " + esc(m.end || "-") +
                "：<b>已结束或未到计入区间，贡献 0</b>（该活动已到手的奖励已包含在你填写的箱量中）";
       });
       var c0 = extraCard(box, "活动收益", msgs.join("<br>"), "活动计入规则");
       c0.appendChild(el("p", "当前没有可计入的活动收益。", "caption"));
+      showActivityErrors(c0, es.meta);
       return;
     }
 
@@ -1249,6 +1153,7 @@
       + "每日任务与签到奖励按模板规则逐日/定时到账。活动「一天」= 一次凌晨 04:00 服务器重置。</p>");
 
     var card = extraCard(box, "活动收益（" + es.days + " 天）", info, "活动计入规则与明细");
+    showActivityErrors(card, es.meta);
 
     /* 只留收益表单：本表单持仓 / 活动计入 / 合计 */
     var t = es.totals;
@@ -1294,7 +1199,7 @@
 
     // 2. 各类资源可达到的最大等级（单资源口径）
     var c2 = extraCard(box, "各类资源可达到的最大等级",
-      "「全箱梭哈」= 挑战者成长宝箱全开 + 固定小时箱按需 + 自选箱按下表分配。<br>"
+      "本表是单资源上限，不是实际开箱方案。<br>"
       + "本表<b>只按单一资源</b>分别计算能升到的等级（假设全部资源与箱子都只服务这一项），用于判断哪项是短板；"
       + "真实可升等级见「总览」。<br>"
       + "<b>开启前</b>不含新主线推图收益（那是一次性资源）；<b>开启后</b>含开放日收益 + 等待期自然积累。");
@@ -1407,13 +1312,11 @@
         "<span>使用 <b>" + p.used + "</b></span><span>保留 <b>" + p.keep + "</b></span>", "bc-nums"));
 
       if (isChal) {
-        /* 挑战者箱只出一种资源：数量在「使用 N」里、选了哪项在「资源选择」里，
-           再列一行「战斗数据辑 xN」纯属重复 → 不渲染 bc-detail。
-           说明文字原先平铺成一行灰色小字，收进 i 信息窗（2026-11-20 用户要求）。 */
         var pref = (state.lastSnapshot && state.lastSnapshot.challenger_pref) || "auto";
         var prefTxt = pref === "battle" ? "战斗数据辑优先" : (pref === "dust" ? "芯尘优先" : "自动择优");
+        var choiceText = picks.length > 1 ? picks.map(function (k) { return k + " x" + p.choices[k]; }).join("、") : picks[0];
         card.appendChild(el("div",
-          "资源选择：" + colorRes(picks.join("、") || "—") + "（" + prefTxt + "）", "bc-pick"));
+          "资源选择：" + colorRes(choiceText || "—") + "（" + prefTxt + "）", "bc-pick"));
         infoPop(nameEl, card, "挑战者成长宝箱",
           "固定数值奖励，不受基地等级影响。<br>" +
           "优先项可在「自选箱数量」里切换（自动择优 / 战斗数据辑优先 / 芯尘优先）。");
@@ -1488,13 +1391,23 @@
     ((sched && sched.meta) || []).forEach(function (m) {
       if (m && m.index !== undefined) byIdx[m.index] = m;
     });
+    var actIdx = 0;
     for (var i = 0; i < rows.length; i++) {
-      var st = rows[i].querySelector(".ev-status");
+      var row = rows[i];
+      var tpl = row.querySelector(".ev-template"), startInput = row.querySelector(".ev-start");
+      // schedule 的下标只数完整活动；留空的表单行不应错领下一条活动的状态与报错。
+      var m = tpl && tpl.value && startInput && startInput.value ? byIdx[actIdx++] : null;
+      var st = row.querySelector(".ev-status");
       if (!st) continue;
-      var m = byIdx[i];
+      var reversed = m && m.error_code === "EVENT_DATE_ORDER";
+      var endInput = rows[i].querySelector(".ev-end");
+      if (endInput) {
+        if (reversed) endInput.setAttribute("aria-invalid", "true");
+        else endInput.removeAttribute("aria-invalid");
+      }
       var cls = "", txt = "—";
       if (!m) { txt = "—"; }
-      else if (m.error) { cls = "danger"; txt = "⚠ 数据异常"; }
+      else if (m.error) { cls = "danger"; txt = reversed ? "结束日早于开始日" : "⚠ 数据异常"; }
       else if (today < m.start) {
         // 「即将上线」= 距开始 ≤ 7 天；再远只写「未开始」
         var togo = daysBetweenISO(m.start, today);
@@ -1635,14 +1548,12 @@
     return out;
   }
 
-  /* ---------- 开箱顺序说明（全站只说明一次，用信息窗收纳） ----------
-     此前每个目标、每张卡下面都重复一遍「① 挑战者全开 → ② 固定小时箱按需 → ③ 自选箱按下表逐箱开启」，
-     加上「固定小时箱明细（与上方表单同表形）」这类句子，同一页出现 4~6 次。2026-11-20 收敛到这里的浮层。 */
+  /* ---------- 开箱明细说明 ---------- */
   var BOX_ORDER_HTML = [
-    "<b>① 挑战者成长宝箱</b>：固定数值奖励，不受基地等级影响。二选一按表单里的「挑战者箱资源选择」定，自动择优 = 哪项更省箱就选哪项。",
-    "<b>② 固定小时箱</b>：按<b>开启时</b>的基地收益折算；由大时长开到小时长，成长套组收尾。明细表与表单「固定小时箱数量」同形。",
-    "<b>③ 自选箱</b>：每箱只选一项资源，按缺口分配；表内 <b>xN</b> = 该箱开几个，括号里是选哪项资源。",
-    "<span class=\"mut\">顺序固定：前一步没覆盖的缺口才轮到下一步。</span>"
+    "<b>挑战者成长宝箱</b>：固定数值奖励，不受基地等级影响。每箱二选一，所选资源与数量以方案明细为准。",
+    "<b>固定小时箱</b>：按<b>开启时</b>的基地收益折算。明细表按箱型和时长列出应开数量。",
+    "<b>其他自选箱</b>：每箱只选一项资源，按明细中的资源和数量开启。",
+    "<span class=\"mut\">未列出的箱子无需开启，不必先开完某一类箱子。</span>"
   ].join("<br>");
 
   /* 在标题后挂一个 i，在宿主卡（需 position:relative）里放浮层；开关由 bindEvents 里的统一委托处理。
@@ -1698,7 +1609,7 @@
     var wrap = el("div", "", "summary-card");
     var sumTitle = el("div", "即刻飞升（不做规划，直接梭哈）", "summary-title");
     wrap.appendChild(sumTitle);
-    boxOrderInfo(sumTitle, wrap, "开箱顺序（全箱梭哈）");
+    boxOrderInfo(sumTitle, wrap, "开箱明细说明（全箱梭哈）");
     var target = snap.target_sync_level;
 
     // 全箱梭哈口径：现状 / 新主线开放后 的最高等级与配套方案
@@ -1766,11 +1677,8 @@
     }
     wrap.appendChild(b2);
 
-    var hasKeep = (sellArr && sellArr.some(function (p) { return p.keep > 0; })) ||
-                  (fsell && fsell.some(function (p) { return p.keep > 0; }));
     wrap.appendChild(el("div",
-      "口径：全箱梭哈 = 挑战者成长宝箱全开 + 固定小时箱与自选箱按开箱顺序开启至无法再升 1 级；上表自选箱分配由引擎按资源最优计算（含各资源数量），可照表逐箱开启；「使用」即需开启的箱子数，"
-      + (hasKeep ? "「保留」即全开也无法再多升 1 级、故按其不开启计的余量。" : "「保留」为不开启的余量。"),
+      "口径：全箱梭哈是现有资源与箱子能达到的最高等级，不代表每种箱子都要开完。按明细开启：「使用」为本方案开启数量，「保留」为不开启的余量。",
       "summary-note"));
     return wrap;
   }
@@ -1788,8 +1696,18 @@
 
   /* ---------- 计算入口 ---------- */
   function calculate() {
+    var current = $("f_current");
+    var level = Number(val("f_current"));
+    if (!Number.isSafeInteger(level) || level < 1) {
+      alert("请填写有效的当前同步器等级（正整数）。");
+      if (current) {
+        current.dispatchEvent(new Event("nikke:invalid-current"));
+        current.focus();
+      }
+      return;
+    }
     try {
-      var snap = buildSnapshot();
+      var snap = buildSnapshot(level);
       // 「每种箱保留 1 个」：计算用保留后的快照（表单与页面显示仍为原始库存）
       var snapCalc = S.applyKeepOneBox(snap);
       state.lastSnapshot = snap;
@@ -1810,6 +1728,7 @@
       var rs = $("resultSection");
       rs.scrollIntoView({ behavior: "smooth", block: "start" });
       tip("计算完成");
+      rs.dispatchEvent(new Event("nikke:calculated"));
     } catch (e) {
       alert("计算失败：" + e.message);
     }

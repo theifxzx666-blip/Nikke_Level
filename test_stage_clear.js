@@ -19,7 +19,7 @@ require("./js/outpost.js");
 require("./js/events.js");
 require("./js/boxes.js");
 require("./js/scenarios.js");
-const C = global.NikkeCore, S = global.NikkeScenarios, B = global.NikkeBoxes;
+const C = global.NikkeCore, S = global.NikkeScenarios, B = global.NikkeBoxes, EV = global.NikkeEvents;
 
 let fail = 0;
 function chk(name, actual, expect) {
@@ -91,6 +91,100 @@ function choicesOf(plan) {
   return out;
 }
 const levelWith = (snap, res) => snap.current_sync_level + C.affordableLevels(res, snap, snap.current_sync_level);
+
+function checkScenarioBoundaries() {
+  const ark = makeSnapshot().selectable_boxes[0];
+  const card = makeSnapshot().selectable_boxes[1];
+  const boundary = {
+    recorded_at: D("2026-01-01"), main_story_open_at: new Date("2026-01-02T12:00:00"),
+    current_sync_level: 1, target_sync_level: 3, alternate_target_level: 2,
+    future_base_level: 2, daily_wipeout_count: 0, wipeout_hours_each: 0,
+    income_per_hour: { credit: 1.95, battle_data: 2.95, core_dust: 91.95 },
+    future_income_per_hour: { credit: 1.95, battle_data: 2.95, core_dust: 91.95 },
+    bare_resources: ZERO(), stage_clear_resources: ZERO(), activities: [],
+    fixed_boxes: { "成长套组": { 1: 1 } },
+    selectable_boxes: [Object.assign({}, ark, { quantity: 1 }), Object.assign({}, card, { quantity: 1 })],
+  };
+  for (const [dustCost, bareDust, expectedSteps] of [[603, 0, 2], [604, 0, 1], [604, 1, 2]]) {
+    const snap = Object.assign({}, boundary, {
+      bare_resources: { credit: 0, battle_data: 0, core_dust: bareDust },
+      upgrade_cost: { tiers: [
+        { level: 1, credit: 0, battle_data: 0, core_dust: 500 },
+        { level: 2, credit: 0, battle_data: 0, core_dust: dustCost },
+      ] },
+    });
+    const r = S.evaluate(snap);
+    const tag = "目标需 " + (500 + dustCost) + " 芯尘 / 裸 " + bareDust;
+    chk(tag + "：固定箱三资源分别取整", r.fixed.fixed, { credit: 1, battle_data: 2, core_dust: 91 });
+    chk(tag + "：固定 1h + 方舟 1h + 30天 10h 合计得 1103 芯尘", r.per_resource._res.selectable,
+      { credit: 66, battle_data: 35, core_dust: 1103 + bareDust });
+    chk(tag + "：二分结果等级与步数", [r.selectable.level, r.selectable.steps], [1 + expectedSteps, expectedSteps]);
+    chk(tag + "：目标方案精确缺口", r.target_selectable_now.remaining_shortage.core_dust, expectedSteps === 2 ? 0 : 1);
+  }
+
+  const units = { name: "固定数值测试箱", quantity: 1, options: [{ label: "芯尘", mode: "units", rewards: { core_dust: 16 } }] };
+  const withUnits = Object.assign({}, boundary, {
+    selectable_boxes: boundary.selectable_boxes.concat(units),
+    upgrade_cost: { per_level: { credit: 0, battle_data: 0, core_dust: 559.6 } },
+  });
+  const u = S.evaluate(withUnits);
+  chk("固定数值在小时箱统一取整后再加", u.per_resource._res.selectable.core_dust, 1119);
+  chk("1119.2 的缺口不能用 1119.4 的未取整奖励达成", [u.selectable.level, u.target_selectable_now.feasible], [2, false]);
+  truthy("目标方案按实际取整后还差 0.2", Math.abs(u.target_selectable_now.remaining_shortage.core_dust - 0.2) < 1e-9);
+}
+
+function checkOpeningDay() {
+  const ark = makeSnapshot().selectable_boxes[0];
+  const base = Object.assign(makeSnapshot(), {
+    recorded_at: D("2026-01-01"), main_story_open_at: new Date("2026-01-02T12:00:00"),
+    current_sync_level: 1, target_sync_level: 2, alternate_target_level: 3,
+    bare_resources: { credit: 1, battle_data: 0, core_dust: 0 },
+    stage_clear_resources: { credit: 2, battle_data: 0, core_dust: 0 },
+    income_per_hour: { credit: 1.5, battle_data: 0, core_dust: 0 },
+    future_income_per_hour: { credit: 1.95, battle_data: 0, core_dust: 91.95 },
+    daily_wipeout_count: 1, wipeout_hours_each: 2,
+    fixed_boxes: {}, selectable_boxes: [Object.assign({}, ark, { quantity: 0 })],
+  });
+  const previousTemplates = EV.getTemplates();
+  EV.setTemplates({ templates: { scenario_boundary: { duration: 2, checkin: [
+    { offset_day: 0, reward: { dust: 20, dust_box_1h: 1, ark_box: 1 } },
+    { offset_day: 1, reward: { dust: 9999, ark_box: 2 } },
+  ] } } });
+  try {
+    for (const [label, extra, cost, dust, boxName] of [
+      ["月卡", { monthly_card: true }, 919, 0, "30天成长补给箱"],
+      ["活动", { activities: [{ template: "scenario_boundary", start_date: "2026-01-02" }] }, 203, 20, ark.name],
+    ]) {
+      const control = Object.assign({}, base, { upgrade_cost: { per_level: { credit: 60, battle_data: 0, core_dust: cost } } });
+      const snap = Object.assign({}, control, extra);
+      const oldIncomeBetween = C.incomeBetween, oldInject = EV.inject;
+      let waits = 0, openingInjections = 0;
+      C.incomeBetween = function (...args) { waits++; return oldIncomeBetween.apply(this, args); };
+      EV.inject = function (...args) { if (args[2]) openingInjections++; return oldInject.apply(this, args); };
+      let r;
+      try { r = S.evaluate(snap); }
+      finally { C.incomeBetween = oldIncomeBetween; EV.inject = oldInject; }
+      const row = r.scenario_f_target.rows[1];
+      const f = r.future_main_story;
+      chk(label + "：等待只算一次，活动最多按开放日注入一次", [waits, openingInjections], [1, dust ? 1 : 0]);
+      chk(label + "：现状与关闭来源的开放日均无法达标",
+        [r.scenario_f_target.rows[0].feasible, S.evaluate(control).scenario_f_target.rows[1].feasible], [false, false]);
+      chk(label + "：开放日达标，主/备目标行复用全箱等级",
+        [row.feasible, row.days, row.level, f.result.level, r.scenario_f_alt.rows[1].feasible, r.scenario_f_alt.rows[1].level],
+        [true, 1.5, 2, 2, false, 2]);
+      chk(label + "：等待 36h + 1 次完整日歼灭，推图不混入等待收益", row.natural_before_open,
+        { credit: 57, battle_data: 0, core_dust: dust });
+      chk(label + "：全开前可用量含推图一次和活动固定箱", f.result.resources_before_selectable,
+        { credit: 60, battle_data: 0, core_dust: dust ? 111 : 0 });
+      chk(label + "：开放日单资源总额不重复入账且排除开放日后奖励", r.per_resource._res.future_selectable,
+        { credit: dust ? 65 : 118, battle_data: 0, core_dust: cost });
+      chk(label + "：无芯尘自然收益时，不开箱方案仍可返回不可达结果", r.no_box.estimated_at, null);
+      chk(label + "：开放日行与目标方案使用同一批到账箱", row.boxes, r.target_selectable_future.selectable);
+      chk(label + "：实际开一箱芯尘", row.boxes.find((b) => b.name === boxName).choices, { "芯尘": 1 });
+      chk(label + "：直接调用场景 F 与 evaluate 同口径", S.scenarioF(snap, 2).rows[1], row);
+    }
+  } finally { EV.setTemplates(previousTemplates); }
+}
 
 function main() {
   const withStage = makeSnapshot();
@@ -181,6 +275,10 @@ function main() {
   truthy("没有把全部方舟箱都堆给同一项",
     Object.keys(chBe["方舟官方补给物资Ⅰ"] || {}).every((k) => chBe["方舟官方补给物资Ⅰ"][k] < 211),
     JSON.stringify(chBe["方舟官方补给物资Ⅰ"]));
+
+  console.log("\n--- 5) 全箱二分边界和开放日统一投影 ---");
+  checkScenarioBoundaries();
+  checkOpeningDay();
 
   console.log("\n" + (fail ? "FAILED: " + fail + " 项" : "ALL STAGE-CLEAR TESTS PASSED"));
   process.exit(fail ? 1 : 0);
