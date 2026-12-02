@@ -348,37 +348,127 @@ td:nth-child(5),td:nth-child(7),td:nth-child(10),td:nth-child(13),td:nth-child(1
 .vt-btn{border:0;background:transparent;padding:4px 11px;font-size:12px;color:var(--text2);cursor:pointer;line-height:1.6}
 .vt-btn+.vt-btn{border-left:1px solid var(--border)}
 .vt-btn.active{background:var(--accent);color:#fff;font-weight:600}
-.hcal-top{display:flex;align-items:center;gap:8px;margin:10px 0 8px;flex-wrap:wrap}
-.hcal-nav{width:28px;height:28px;border:1px solid var(--border);background:#fff;border-radius:8px;color:var(--text3);cursor:pointer;font-size:16px;line-height:1}
-.hcal-nav:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
-.hcal-nav:disabled{opacity:.35;cursor:not-allowed}
-#histCalTitle{font-size:14px;min-width:96px;text-align:center}
-.hcal-legend{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--text2)}
-.hcal-legend .lg{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid transparent}
-.hcal-legend em{font-style:normal;margin-left:4px}
-.hcal-week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:11px;color:var(--text2);text-align:center;margin-bottom:4px}
-.hcal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
-.hcal-cell{min-height:52px;border-radius:8px;border:1px solid #eef2f0;padding:4px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fafcfb}
-.hcal-cell.blank{border:0;background:transparent}
-.hcd{font-size:12px;font-weight:600;color:#3d4f48;line-height:1.2}
-.hcp{font-size:10.5px;font-weight:600;line-height:1.3;white-space:nowrap}
-.hcal-cell.today{outline:2px solid var(--accent);outline-offset:-2px}
-/* 三档深浅 × 正负两色；背景浅、文字深，保证对比度 */
-.hcal-cell.g1{background:#eef8f2;border-color:#d8ede1}.hcal-cell.g1 .hcp{color:#1c6b4f}
-.hcal-cell.g2{background:#d9f0e4;border-color:#bde3d1}.hcal-cell.g2 .hcp{color:#14654a}
-.hcal-cell.g3{background:#bfe6d3;border-color:#9fd6bd}.hcal-cell.g3 .hcp{color:#0c4c37}
-.hcal-cell.b1{background:#fdf0ee;border-color:#f6dcd7}.hcal-cell.b1 .hcp{color:#8a3527}
-.hcal-cell.b2{background:#fadfd9;border-color:#f0c3ba}.hcal-cell.b2 .hcp{color:#7a291b}
-.hcal-cell.b3{background:#f4c4bb;border-color:#e7a99e}.hcal-cell.b3 .hcp{color:#661e12}
-.hcal-legend .lg.n{background:#fafcfb;border-color:#eef2f0}
-.hcal-legend .lg.g1{background:#eef8f2}.hcal-legend .lg.g2{background:#d9f0e4}.hcal-legend .lg.g3{background:#bfe6d3}
-.hcal-legend .lg.b1{background:#fdf0ee}.hcal-legend .lg.b2{background:#fadfd9}.hcal-legend .lg.b3{background:#f4c4bb}
-.hcal-hint{font-size:11px;color:var(--text2);margin:8px 0 0}
-@media (max-width:560px){
+/* ==== R113/R114（2026-12-02）：日历按参考示例重排 —— 周合计列 + 月度合计行 + 右侧当天详情 ==== */
+#histCalView{padding:14px 14px 16px}
+.hcal-wrap{display:grid;gap:6px;min-width:0}
+.hcal-top{display:flex;align-items:center;gap:10px;margin:2px 0 4px}
+.hcal-nav{width:34px;height:34px;flex:0 0 auto;border:1px solid var(--border);background:#fff;border-radius:10px;color:var(--text3);cursor:pointer;font-size:18px;line-height:1;display:grid;place-items:center;padding:0;transition:border-color .16s,color .16s,background .16s}
+.hcal-nav:hover{border-color:var(--primary);color:var(--primary);background:#f2faf6}
+#histCalTitle{flex:1;text-align:center;font-size:16px;font-weight:700;color:var(--text);min-width:0;font-variant-numeric:tabular-nums}
+.hcal-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:#f4f8f6;border:1px solid #d3e3da;border-radius:12px;padding:9px 6px;margin:0 0 8px}
+.hcal-sum>div{text-align:center;min-width:0}
+.hcal-sum span{display:block;font-size:11px;color:var(--text2);line-height:1.5;white-space:nowrap}
+.hcal-sum b{display:block;font-size:15px;font-weight:700;line-height:1.4;color:var(--text);font-variant-numeric:tabular-nums}
+.hcal-sum b.good{color:#1a7a4e}.hcal-sum b.bad{color:#bf3b34}.hcal-sum b.near{color:#8a6a1f}
+.hcal-week,.hcal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 46px;gap:4px}
+.hcal-week{font-size:11px;color:var(--text2);text-align:center;margin-bottom:2px}
+.hcal-week .wt{font-size:10px;color:#9aa9a3}
+.hcal-cell{position:relative;width:100%;min-width:0;aspect-ratio:1/1.04;min-height:52px;border-radius:10px;border:1px solid transparent;padding:3px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;background:transparent;color:var(--text2);font-family:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+.hcal-cell.blank{border:0;background:transparent;cursor:default}
+.hcal-cell.empty{border:1px dashed rgba(106,138,124,.52)}
+.hcal-cell.future{opacity:.4;cursor:default}
+.hcal-cell.has{background:#f5f9f7;border-color:#cfe2d8}
+.hcal-cell.has:hover{border-color:#8fbfa8}
+.hcal-cell.today{border-color:var(--primary)}
+.hcal-cell.sel{outline:2px solid var(--primary);outline-offset:1px}
+.hcd{font-size:11.5px;font-weight:600;color:#5d6f68;line-height:1.25;font-variant-numeric:tabular-nums}
+.hcv{font-size:14px;font-weight:700;line-height:1.25;color:#22322c;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* 三档：当日偏差 ±15% 分界；背景浅、文字深，保证对比度 */
+.hcal-cell.lv-up{background:#e2f3e8;border-color:#9ed2b5}
+.hcal-cell.lv-near{background:#faf7f0;border-color:#ddcfb2}
+.hcal-cell.lv-down{background:#fbe4e4;border-color:#e6a6a6}
+.hcal-cell.lv-up .hcv{color:#1a7a4e}.hcal-cell.lv-down .hcv{color:#bf3b34}.hcal-cell.lv-near .hcv{color:#5b5344}
+/* 双倍日：右上实心点；漏记（断档）：虚线框 + 右上空心环 */
+.hcal-cell .dbl{position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:#b8860b}
+.hcal-cell .miss{position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;border:2px solid #b8860b;box-sizing:border-box}
+.hcal-cell.miss-day{border:1px dashed #c99f43;background:#fdfaf3}
+.hcal-wsum{display:flex;align-items:center;justify-content:center;align-self:center;height:26px;min-width:0;overflow:hidden;border-radius:8px;border:1px solid rgba(29,158,117,.32);background:rgba(29,158,117,.08);color:var(--text3);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.hcal-wsum.is-empty{border-color:transparent;background:transparent;color:#a9b8b2;font-weight:400}
+.hcal-mcell{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;padding:7px 12px;border-radius:10px;border:1px solid #d3e3da;background:#f4f8f6;font-size:12px;color:var(--text2)}
+.hcal-mcell strong{font-size:15px;color:var(--text);font-variant-numeric:tabular-nums}
+.hcal-legend{display:flex;align-items:center;gap:4px 10px;font-size:11px;color:var(--text2);flex-wrap:wrap;margin:8px 0 0}
+.hcal-legend>span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.hcal-legend .lg{width:12px;height:12px;border-radius:3px;border:1px solid transparent;display:inline-block;flex:0 0 auto}
+.hcal-legend .lg.up{background:#e2f3e8;border-color:#9ed2b5}
+.hcal-legend .lg.near{background:#faf7f0;border-color:#ddcfb2}
+.hcal-legend .lg.down{background:#fbe4e4;border-color:#e6a6a6}
+.hcal-legend .lg.dbl{width:6px;height:6px;border-radius:50%;background:#b8860b;border:0}
+.hcal-legend .lg.miss{width:12px;height:12px;border-radius:3px;border:1px dashed #c99f43;background:#fdfaf3}
+.hcal-hint{font-size:11px;color:var(--text2);margin:6px 0 0;line-height:1.7}
+/* 当天详情卡 */
+.hcal-detail{min-width:0}
+.hcal-side-hint{display:flex;align-items:center;justify-content:center;min-height:120px;padding:14px;border:1px dashed var(--border);border-radius:12px;font-size:12.5px;color:var(--text2);text-align:center;line-height:1.9}
+.hcal-card{border:1px solid var(--primary);border-radius:12px;padding:10px 12px;background:#fff;box-shadow:var(--shadow-sm)}
+.hc-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.hc-date{font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.hc-top .badge{padding:2px 8px}
+.hc-idx{margin-left:auto;font-size:11.5px;color:var(--text2);white-space:nowrap}
+.hc-mid{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:8px;margin-top:8px}
+.hc-mid>div{display:flex;flex-direction:column;min-width:0}
+.hc-k{font-size:11px;color:var(--text2)}
+.hc-mid span{font-size:14px;color:var(--text3);font-variant-numeric:tabular-nums}
+.hc-mid b{font-size:17px;color:var(--text);font-variant-numeric:tabular-nums}
+.hc-foot{display:flex;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed #e3ece7;font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums}
+.hc-foot b{font-weight:700}
+.hc-note{margin-top:6px;font-size:12px;color:var(--text2);overflow-wrap:anywhere}
+.hc-act{display:flex;gap:8px;margin-top:10px}
+.hc-act button{flex:1;height:34px;border-radius:9px;font-size:12.5px;font-weight:600;border:1px solid var(--border);background:#fff;color:var(--text3);cursor:pointer;font-family:inherit}
+.hc-act button:hover{border-color:var(--primary);color:var(--primary-dark)}
+.hc-blank{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px dashed var(--border);border-radius:12px;font-size:12.5px;color:var(--text2)}
+.hc-blank button{height:32px;padding:0 14px;border-radius:9px;border:1px solid var(--primary);background:var(--primary);color:#fff;font-size:12.5px;font-weight:600;font-family:inherit;white-space:nowrap}
+/* 右栏容器：窄屏用 display:contents 让子元素照旧参与外层 grid，宽屏才变成一列 */
+.hcal-side{display:contents}
+/* 最近 7 天（只在大屏右栏出现，补右栏下半截的空白；窄屏不占篇幅） */
+.hcal-recent{display:none}
+.hcal-recent .hr-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 4px;font-size:11.5px;color:var(--text2)}
+.hcal-recent .hr-head b{font-size:12.5px;color:var(--text3);font-weight:700}
+.hr-row{display:flex;align-items:center;gap:8px;width:100%;padding:4px 8px;border:0;border-radius:8px;background:transparent;font-family:inherit;font-size:12px;color:var(--text2);cursor:pointer;text-align:left;font-variant-numeric:tabular-nums}
+.hr-row:hover{background:#f2faf6}
+.hr-row.sel{background:#e8f6ef;color:var(--text)}
+.hr-d{flex:0 0 46px;color:var(--text3)}
+.hr-v{flex:1 1 auto;text-align:right;font-weight:700;color:var(--text)}
+.hr-p{flex:0 0 58px;text-align:right;font-size:11.5px;font-weight:600}
+.hr-p.up{color:#1a7a4e}.hr-p.down{color:#bf3b34}.hr-p.near{color:#8a6a1f}
+/* PC：左日历 + 右（汇总 / 图例 / 当天详情 / 最近 7 天）
+   断点 1140：低于它右栏会把日历挤到 ~64px 一格（横屏窄窗口最难看的情况），
+   宁可回单栏让日历吃满宽度。 */
+@media(min-width:1140px){
+  #histCalView{padding:18px 20px 20px}
+  .hcal-wrap{grid-template-columns:minmax(0,1fr) 340px;gap:4px 24px;max-width:1180px;margin:0 auto}
+  .hcal-top{grid-column:1;grid-row:1;margin:0 0 4px}
+  .hcal-sum{grid-column:2;grid-row:1;margin:0}
+  .hcal-week{grid-column:1;grid-row:2}
+  .hcal-grid{grid-column:1;grid-row:3}
+  .hcal-side{display:flex;flex-direction:column;gap:10px;grid-column:2;grid-row:2/5;align-self:start;min-width:0}
+  .hcal-legend{margin:0;padding:2px}
+  .hcal-hint{margin:0}
+  .hcal-recent{display:block;margin:0}
+  .hcal-week,.hcal-grid{grid-template-columns:repeat(7,minmax(0,1fr)) 64px}
+  #histCalTitle{font-size:18px}
+  .hcal-nav{width:40px;height:36px}
+  .hcd{font-size:12.5px}.hcv{font-size:14px}
+}
+/* 单栏大屏（窗口 900~1139）：格子会被拉到 130px 宽，压一下高度免得整屏都是格子 */
+@media(min-width:900px) and (max-width:1139px){
+  .hcal-cell{max-height:118px}
+  .hcal-wrap{max-width:1000px;margin:0 auto}
+}
+/* 超宽屏（≥1440）：面板本身有 1400+，wrap 卡在 1180 会左右各空 100 多 ——
+   放宽到 1280、右栏 360，格子仍控制在 ~105px 见方。 */
+@media(min-width:1440px){
+  .hcal-wrap{max-width:1280px;grid-template-columns:minmax(0,1fr) 360px;gap:4px 28px}
+  .hcal-sum{min-width:0}
+  .hcal-cell{min-height:86px}
+  .hcal-side-hint{min-height:92px}
+}
+@media(max-width:560px){
+  #histCalView{padding:12px 10px 14px}
   .hcal-cell{min-height:46px}
-  .hcd{font-size:11.5px}.hcp{font-size:9.5px}
-  .hcal-legend em{display:none}
-  .hcal-legend{margin-left:0}
+  .hcd{font-size:11px}.hcv{font-size:12.5px}
+  .hcal-sum b{font-size:13.5px}.hcal-sum span{font-size:10px}
+  .hcal-legend{font-size:10px;gap:4px 8px}
+  .hcal-week,.hcal-grid{gap:3px;grid-template-columns:repeat(7,minmax(0,1fr)) 38px}
+  .hcal-wsum{font-size:10px;height:22px}
 }
 </style>
 
@@ -486,18 +576,32 @@ td:nth-child(5),td:nth-child(7),td:nth-child(10),td:nth-child(13),td:nth-child(1
   </div>
 
   <div id="histCalView" hidden>
-    <div class="hcal-top">
-      <button type="button" class="hcal-nav" id="histCalPrev" aria-label="上个月" onclick="shiftCalMonth(-1)">‹</button>
-      <b id="histCalTitle">—</b>
-      <button type="button" class="hcal-nav" id="histCalNext" aria-label="下个月" onclick="shiftCalMonth(1)">›</button>
-      <span class="hcal-legend" aria-hidden="true">
-        <i class="hlg b3"></i><i class="hlg b2"></i><i class="hlg b1"></i><i class="hlg n"></i><i class="hlg g1"></i><i class="hlg g2"></i><i class="hlg g3"></i>
-        <em>偏差：偏非 ← → 偏欧</em>
-      </span>
+    <div class="hcal-wrap">
+      <div class="hcal-top">
+        <button type="button" class="hcal-nav" id="histCalPrev" aria-label="上个月" onclick="shiftCalMonth(-1)">‹</button>
+        <b id="histCalTitle">—</b>
+        <button type="button" class="hcal-nav" id="histCalNext" aria-label="下个月" onclick="shiftCalMonth(1)">›</button>
+      </div>
+      <div class="hcal-sum" id="histCalSum">
+        <div><span>本月记录</span><b id="hcalDays">—</b></div>
+        <div><span>本月合计</span><b id="hcalTotal">—</b></div>
+        <div><span>本月偏差</span><b id="hcalDev">—</b></div>
+      </div>
+      <div class="hcal-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span class="wt">合计</span></div>
+      <div class="hcal-grid" id="histCalGrid"></div>
+      <div class="hcal-side">
+        <div class="hcal-legend">
+          <span><i class="lg up"></i>高于期望 15%+</span>
+          <span><i class="lg near"></i>接近期望</span>
+          <span><i class="lg down"></i>低于期望 15%+</span>
+          <span><i class="lg dbl"></i>双倍日</span>
+          <span><i class="lg miss"></i>漏记</span>
+        </div>
+        <div class="hcal-detail" id="hcalDetail"></div>
+        <div class="hcal-recent" id="hcalRecent"></div>
+        <p class="hcal-hint">颜色＝当天产出相对当天期望的偏差（±15% 分档），不是累计偏差；格内数字为当天产出模组，点日期看当天明细，空白日可直接补记。</p>
+      </div>
     </div>
-    <div class="hcal-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
-    <div class="hcal-grid" id="histCalGrid"></div>
-    <p class="hcal-hint">颜色深浅 = 累计偏差幅度（相对理论值）。灰＝暂无记录；数字为当天产出模组，百分比为当日为止的累计偏差。</p>
   </div>
 </section>
 
@@ -1180,6 +1284,8 @@ function renderServerInfo(){
 const HIST_VIEW_KEY='nikke_mod_hist_view';
 let histView=localStorage.getItem(HIST_VIEW_KEY)||'list';
 let calMonth=null;                      /* 'YYYY-MM'，null = 跟随最新记录 */
+let calSel=null;                        /* 日历里选中的日期，null = 未选 */
+let editingDate=null;                   /* 正在改的那一天：等于它时保存不再弹「是否覆盖」 */
 function setHistView(v){
   histView=(v==='cal')?'cal':'list';
   try{ localStorage.setItem(HIST_VIEW_KEY,histView) }catch(e){}
@@ -1194,19 +1300,40 @@ function applyHistView(stats){
   if(bc) bc.classList.toggle('active',histView==='cal');
   if(histView==='cal') renderHistCalendar(stats);
 }
-/* 偏差 → 色阶：|p|<2% 浅、2~6% 中、>6% 深；正负分绿/红 */
-function calBand(p){
-  const a=Math.abs(p);
-  const lv = a>=6?3 : a>=2?2 : 1;
-  return (p>=0?'g':'b')+lv;
-}
 function shiftCalMonth(delta){
   if(!calMonth){ const l=loadRecords(); calMonth=l.length?l[l.length-1].date.slice(0,7):todayStr().slice(0,7); }
   const [y,m]=calMonth.split('-').map(Number);
   const dt=new Date(y,m-1+delta,1);
   calMonth=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0');
-  renderCalendar(computeStats(loadRecords()));
+  /* R113 修复：原来这里调的是 renderCalendar()（日期选择弹窗），历史日历根本没重绘，
+     所以点月份「没反应」；旧版还把两端月份按「有记录的区间」disabled，
+     只有一个月数据时两个按钮全灰，等于完全不能翻。现在空月也能翻。 */
+  calSel=null;
+  renderHistCalendar(computeStats(loadRecords()));
 }
+/* 点格子：再点一次取消选中（照参考示例的 toggle 行为） */
+function pickCalDay(ds){
+  calSel=(calSel===ds)?null:ds;
+  renderHistCalendar(computeStats(loadRecords()));
+}
+/* 当日偏差 → 三档（±15% 分界）。用「当天」偏差，不是累计偏差 ——
+   累计偏差在一个月里几乎不动，整月格子会是同一个颜色。 */
+function dayBand(pct){
+  if(!isFinite(pct)) return '';
+  return pct>=15?'lv-up':pct<=-15?'lv-down':'lv-near';
+}
+/* 漏记两口径：①本月中，前后都有记录却独缺的那天（典型「忘了记」）；
+   ②当天次数少于同类型记录里最常出现的次数（双倍日 / 平日分开取众数，
+   否则双倍日只跑 3 次会被误标）。 */
+function stdRunsOf(list,isDouble){
+  const pool=list.filter(r=>(!!r.double)===!!isDouble);
+  const src=pool.length?pool:list;
+  const cnt={}; src.forEach(r=>{ cnt[r.runs]=(cnt[r.runs]||0)+1 });
+  let best=0,bn=0;
+  Object.keys(cnt).forEach(k=>{ const n=Number(k); if(cnt[k]>bn||(cnt[k]===bn&&n>best)){ best=n; bn=cnt[k] } });
+  return best||BASE_RUNS;
+}
+function fmtNum(v,d){ return Number(v.toFixed(d===undefined?2:d)).toString() }
 function renderHistCalendar(stats){
   const grid=document.getElementById('histCalGrid'); if(!grid) return;
   const list=(stats&&stats.list)||[];
@@ -1216,26 +1343,129 @@ function renderHistCalendar(stats){
     calMonth=last?last.date.slice(0,7):todayStr().slice(0,7);
   }
   const [Y,M]=calMonth.split('-').map(Number);
-  const firstDow=(new Date(Y,M-1,1).getDay()+6)%7;   /* 周一为第一列 */
+  const firstDow=new Date(Y,M-1,1).getDay();   /* 周日为第一列（跟参考示例一致） */
   const days=new Date(Y,M,0).getDate();
-  let html='';
-  for(let i=0;i<firstDow;i++) html+='<div class="hcal-cell blank" aria-hidden="true"></div>';
-  for(let d=1;d<=days;d++){
-    const ds=calMonth+'-'+String(d).padStart(2,'0');
-    const r=byDate.get(ds);
-    if(!r){ html+='<div class="hcal-cell'+(ds===todayStr()?' today':'')+'"><span class="hcd">'+d+'</span></div>'; continue; }
-    const p=r.devPct*100, sign=p>=0?'+':'';
-    html+='<div class="hcal-cell '+calBand(p)+(ds===todayStr()?' today':'')+'" title="'+ds+' · 当天 '+r.total.toFixed(2)+' 模组 · 累计偏差 '+sign+p.toFixed(1)+'%">'+
-          '<span class="hcd">'+d+'</span><span class="hcp">'+sign+p.toFixed(1)+'%</span></div>';
+  const today=todayStr();
+  const mDates=list.filter(r=>r.date.slice(0,7)===calMonth).map(r=>r.date).sort();
+  const mFirst=mDates[0]||'', mLast=mDates[mDates.length-1]||'';
+  const weeks=Math.ceil((firstDow+days)/7);
+  let html='', mDays=0, mTotal=0, mTheory=0;
+  for(let w=0;w<weeks;w++){
+    let wTotal=0,wTheory=0,wHas=false;
+    for(let c=0;c<7;c++){
+      const d=w*7+c-firstDow+1;
+      if(d<1||d>days){ html+='<div class="hcal-cell blank" aria-hidden="true"></div>'; continue; }
+      const ds=calMonth+'-'+String(d).padStart(2,'0');
+      const r=byDate.get(ds), fut=ds>today;
+      if(r){ wTotal+=r.total; wTheory+=r.theory; wHas=true; mDays++; mTotal+=r.total; mTheory+=r.theory; }
+      const cls=['hcal-cell'];
+      if(r) cls.push('has'); else if(fut) cls.push('future'); else cls.push('empty');
+      if(ds===today) cls.push('today');
+      if(ds===calSel) cls.push('sel');
+      let mark='';
+      if(r){
+        const pct=r.theory?((r.total-r.theory)/r.theory*100):NaN;
+        const band=dayBand(pct); if(band) cls.push(band);
+        const std=stdRunsOf(list,r.double), leak=r.runs<std;
+        if(r.double) mark+='<i class="dbl" aria-hidden="true"></i>';
+        if(leak) mark+='<i class="miss" aria-hidden="true"></i>';
+        const tip=ds+' · 当天 '+r.total.toFixed(2)+' 模组 · 期望 '+r.theory.toFixed(2)+' · 偏差 '+
+          (isFinite(pct)?((pct>=0?'+':'')+pct.toFixed(1)+'%'):'—')+' · '+r.runs+' 次'+
+          (r.double?'（双倍）':'')+(leak?' · 次数偏少（本服常见 '+std+' 次）':'');
+        html+=`<button type="button" class="${cls.join(' ')}" title="${tip}" onclick="pickCalDay('${ds}')"><span class="hcd">${d}</span><span class="hcv">${fmtNum(r.total,2)}</span>${mark}</button>`;
+      }else{
+        const gap=!fut && mFirst && ds>mFirst && ds<mLast;
+        if(gap) cls.push('miss-day');
+        const tip2=gap?ds+' · 这天没记录（前后都有）':(fut?'未来日期':ds+' · 没有记录');
+        html+=`<button type="button" class="${cls.join(' ')}" title="${tip2}"${fut?' disabled':` onclick="pickCalDay('${ds}')"`}><span class="hcd">${d}</span>${gap?'<i class="miss" aria-hidden="true"></i>':''}</button>`;
+      }
+    }
+    html+=`<div class="hcal-wsum${wHas?'':' is-empty'}"${wHas?` title="本行合计 ${wTotal.toFixed(2)} · 期望 ${wTheory.toFixed(2)}"`:''}>${wHas?fmtNum(wTotal,1):'—'}</div>`;
   }
+  html+=`<div class="hcal-mcell"><span>本月合计</span><span><strong>${mTotal.toFixed(2)}</strong> <span class="muted">/ 期望 ${mTheory.toFixed(2)}</span></span></div>`;
   grid.innerHTML=html;
+
   const t=document.getElementById('histCalTitle'); if(t) t.textContent=Y+' 年 '+M+' 月';
-  const dates=list.map(r=>r.date).sort();
-  const minM=dates.length?dates[0].slice(0,7):calMonth;
-  const maxM=dates.length?dates[dates.length-1].slice(0,7):calMonth;
-  const prev=document.getElementById('histCalPrev'), next=document.getElementById('histCalNext');
-  if(prev) prev.disabled = calMonth<=minM;
-  if(next) next.disabled = calMonth>=maxM;
+  const dEl=document.getElementById('hcalDays'),tEl=document.getElementById('hcalTotal'),vEl=document.getElementById('hcalDev');
+  if(dEl) dEl.textContent=mDays+' / '+days+' 天';
+  if(tEl) tEl.textContent=mTotal.toFixed(2);
+  if(vEl){
+    const mp=mTheory?((mTotal-mTheory)/mTheory*100):0;
+    vEl.textContent=mDays?((mp>=0?'+':'')+mp.toFixed(1)+'%'):'—';
+    vEl.className=mDays?(mp>=1?'good':mp<=-1?'bad':'near'):'';
+  }
+
+  /* 右侧：当天详情 / 补记入口 —— 照参考示例「点日期看明细」 */
+  const det=document.getElementById('hcalDetail');  if(det){
+    const r=calSel?byDate.get(calSel):null;
+    if(!calSel){
+      det.innerHTML='<div class="hcal-side-hint">点日历里的日期看当天明细<br>空白日期可以直接补记</div>';
+    }else if(!r){
+      det.innerHTML=`<div class="hc-blank"><span>${calSel.slice(5)} 没有记录</span><button type="button" onclick="editDay('${calSel}')">补记这天</button></div>`;
+    }else{
+      const dd=r.total-r.theory, dp=r.theory?(dd/r.theory*100):0;
+      const cb=cmpBand(dp,1), cls=cb>0?'good':cb<0?'bad':'near';
+      det.innerHTML=`<div class="hcal-card">
+        <div class="hc-top"><span class="hc-date">${r.date.slice(5)}${r.date===today?' · 今天':''}</span>
+          <span class="badge boss ${bossElem(r.boss)}">${bossCfg(r.boss).name}</span>
+          ${r.runs>BASE_RUNS?`<span class="badge extra">${r.runs} 次</span>`:''}${r.double?'<span class="badge double">双倍</span>':''}
+          <span class="hc-idx">第 ${r.idx} 天</span></div>
+        <div class="hc-mid"><div><span class="hc-k">每次掉落</span><span>${r.drops.join(' / ')}</span></div><div><span class="hc-k">当天合计</span><b>${r.total.toFixed(2)}</b></div><div><span class="hc-k">当天期望</span><span>${r.theory.toFixed(2)}</span></div></div>
+        <div class="hc-foot"><span>累计 <b>${r.cumActual.toFixed(2)}</b> / 期望 ${r.cumTheory.toFixed(2)}</span><b class="${cls}">${dd>=0?'+':''}${dd.toFixed(2)} · ${dp>=0?'+':''}${dp.toFixed(1)}%</b></div>
+        ${r.note?`<div class="hc-note">📝 ${escapeHtml(r.note)}</div>`:''}
+        <div class="hc-act"><button type="button" onclick="editDay('${r.date}')">✏️ 修改</button><button type="button" class="danger" onclick="deleteRecord('${r.date}')">🗑 删除</button></div>
+      </div>`;
+    }
+  }
+  /* 右栏下半截：最近 7 天列表（大屏才显示，补掉原来那片空白） */
+  const rec=document.getElementById('hcalRecent');
+  if(rec){
+    const rows=list.slice(-10).reverse();
+    if(!rows.length){
+      rec.innerHTML='';
+    }else{
+      let rh='<div class="hr-head"><b>最近 10 天</b><span>点一行跳过去</span></div>';
+      rows.forEach(r=>{
+        const p=r.theory?((r.total-r.theory)/r.theory*100):NaN;
+        const band=isFinite(p)?(p>=15?'up':p<=-15?'down':'near'):'';
+        rh+=`<button type="button" class="hr-row${r.date===calSel?' sel':''}" onclick="jumpCalDay('${r.date}')" title="${r.date} · ${r.runs} 次${r.double?'（双倍）':''}">`+
+          `<span class="hr-d">${r.date.slice(5)}</span>`+
+          `<span class="hr-v">${fmtNum(r.total,2)}</span>`+
+          `<span class="hr-p ${band}">${isFinite(p)?((p>=0?'+':'')+p.toFixed(1)+'%'):'—'}</span></button>`;
+      });
+      rec.innerHTML=rh;
+    }
+  }
+  /* 月份不设上下限：空月也能翻进去，未来的格子灰显不可点 */
+  const prev=document.getElementById('histCalPrev'),next=document.getElementById('histCalNext');
+  if(prev) prev.disabled=false;
+  if(next) next.disabled=false;
+}
+/* 点「最近 7 天」里的某天：跳到那个月并选中它（跨月也能跳） */
+function jumpCalDay(ds){
+  calMonth=ds.slice(0,7);
+  calSel=ds;
+  renderHistCalendar(computeStats(loadRecords()));
+}
+/* 从日历跳到录入面板：有记录就回填，没有就只带日期（参考示例的「修改 / 补记」） */
+function editDay(ds){
+  const row=loadRecords().map(normalizeRecord).find(x=>x.date===ds)||null;
+  resetForm();
+  setDate(ds);
+  if(row){
+    document.getElementById('inputBoss').value=row.boss;
+    document.getElementById('inputDouble').value=String(row.double);
+    const runSel=document.getElementById('inputRuns');
+    if(runSel&&extraRunsAvailable(ds)&&RUN_CHOICES.includes(row.runs)) runSel.value=String(row.runs);
+    renderDropInputs(currentRuns());
+    row.drops.forEach((v,i)=>{ const el=document.getElementById('inputD'+(i+1)); if(el) el.value=v; });
+    document.getElementById('inputNote').value=row.note||'';
+    updateDropLimits();
+  }
+  editingDate=row?ds:null;
+  const ep=document.getElementById('entryPanel');
+  if(ep){ try{ ep.scrollIntoView({behavior:'smooth',block:'start'}) }catch(e){ ep.scrollIntoView() } }
+  showToast(row?`已载入 ${ds}，改完点「保存记录」覆盖`:`已选中 ${ds}，填完保存`, 'info');
 }
 
 function render(stats){
@@ -1596,6 +1826,7 @@ function onRunsChange(){
   refreshRunControls();
 }
 function resetForm(){
+  editingDate=null;
   const t=todayStr();
   if(!document.getElementById('inputBoss').value) document.getElementById('inputBoss').value='kraken';
   document.getElementById('inputDouble').value='false';
@@ -1614,7 +1845,7 @@ function addRecord(e){
   if(drops.some(v=>v<0||v>max)){showToast(`每次掉落数量必须在 0 ~ ${max} 之间`,'error');return}
   /* 存两种形态：runs/drops（新）+ d1/d2/d3（旧页兜底），见文件头 ② */
   const rec=normalizeRecord({date,boss:selectedBoss(),double:isDouble,runs,drops,note:document.getElementById('inputNote').value.trim()});
-  let rows=loadRecords();const idx=rows.findIndex(r=>r.date===date);if(idx>=0&&!confirm(`${cfg().name} ${date} 已有记录，是否覆盖？`))return;if(idx>=0)rows.splice(idx,1);rows.push(rec);
+  let rows=loadRecords();const idx=rows.findIndex(r=>r.date===date);if(idx>=0&&editingDate!==date&&!confirm(`${cfg().name} ${date} 已有记录，是否覆盖？`))return;if(idx>=0)rows.splice(idx,1);rows.push(rec);
   if(!saveRecords(rows)){showToast('本机存储空间不足（或处于隐私模式），这条记录没有保存','error');return}
   render(computeStats(rows));resetForm();showToast(`✅ ${date} 已保存`,'success');
 }
