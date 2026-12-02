@@ -1586,10 +1586,10 @@
       },
       "_checkin_note": "官方 LoginEventTable EventId 10061（ABSOLUTE）：第3天 方舟 I×5、第6天 成长套组8h、第9天 方舟 I×10、第12天 成长套组12h。"
     },
-    "large14map": {
-      "event": "COINS IN RUSH（金币追逐战 · 14 天带地图，兔女郎期 CHEERBUNNY）：2 部 36 关 + 挑战 7 关 + 每日任务 + 商店 + 14 档签到 + 活动地图",
-      "type": "large14map",
-      "duration": 14,
+    "large21map": {
+      "event": "COINS IN RUSH（金币追逐战 · 21 天带地图，兔女郎期 CHEERBUNNY）：2 部 36 关 + 挑战 7 关 + 每日任务 + 商店 + 14 日签到 + 活动地图",
+      "type": "large21map",
+      "duration": 21,
       "rush_buy": {
         "S2H": 70
       },
@@ -2176,7 +2176,7 @@
           }
         }
       ],
-      "label": "14天大活动·地图",
+      "label": "21天大活动·金币追逐战",
       "daily_task": {
         "per_day": {
           "credit_box_1h": 1,
@@ -2189,7 +2189,8 @@
       "_checkin_note": "LoginEvent 82503（14 档）。只有第 6 天 成长套组8H、第 12 天 成长套组12H 可入三资源/箱账；其余为招募券/资料卡箱/手册箱/称号，不入表。",
       "_shop_note": "ContentsShop 9008801（BundleId 90088，25 项）。前 5 项用免费珠宝（PriceId 99）买剧情门票/档案券，不走活动代币，其中门票合计 70 张正是 rush_buy.S2H=70 的来源，故不入店；其余 20 项按代币结算，末项「信用点x2000」count=-1 作为余额出口。",
       "_src_note": "数据源：母体 B 拆包静态表（EventStory 10088/10089 → EventManager 82500 → EventField febg_coinrush_002；EventDungeon 88/89 + DifficultGroup 1088/1089/2088；EventMissionList Group 8801/8803；ContentsShop 9008801；LoginEvent 82503；FieldItem ObtainLocation 10025）。提取脚本 临时车间/活动解包_R107/extract.py，明细 同目录 coinsinrush_extract.json。",
-      "_map_note": "地图 febg_coinrush_002（hud_event_field_coinsinrush）：42 件道具 = 30 件隐藏代币（50×30=1500，已并入 tasks.tokens）+ 6 件珠宝（50×6=300）+ 6 件 BGM/纪念物。"
+      "_map_note": "地图 febg_coinrush_002（hud_event_field_coinsinrush）：42 件道具 = 30 件隐藏代币（50×30=1500，已并入 tasks.tokens）+ 6 件珠宝（50×6=300）+ 6 件 BGM/纪念物。",
+      "_duration_note": "官方公告（12-02 更新公告 / 活动日历）：2026-12-02 04:00 ~ 2026-12-23 03:59 = 21 次 04:00 重置。此前写 14 天是把活动内的「14 日签到」当成总长。21 天亦有拆包旁证：挑战 7 关按 0/3/6/9/12/15/18 开放，最后一档第 19 天开、留 3 天打完；STORY II 官方 12-09 04:00 开放 = stage_blocks 的 open_day 7。签到仍为 14 天，两档 offset_day 5 / 11 落在窗口内。"
     },
     "large28map": {
       "event": "LIE CAUSE RECOIL（28 天大活动 · Map 带地图版，莉可丽丝联动 CE008）",

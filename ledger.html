@@ -663,7 +663,7 @@ table.bxt tbody tr:hover td{background:transparent}
   });
 
   // 活动模板：与计算器同源（data/event_templates.json），拿不到就按「无活动」渲染，不阻塞页面
-  fetch("data/event_templates.json?v=20261012a", { cache: "no-store" })
+  fetch("data/event_templates.json?v=20261202a", { cache: "no-store" })
     .then(function (r) { return r.json(); })
     .then(function (d) { EV.setTemplates(d); })
     .catch(function () { EV.setTemplates(null); })
