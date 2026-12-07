@@ -56,6 +56,19 @@
     return n;
   }
 
+  /* ---------- 等级边界 ----------
+     消耗表只覆盖 201~1001（末档 801 管到 1001），越界就是无数据支撑的外推：
+     200 以下逐级结构完全不同（红球只在门槛级消耗），1001 以上表里没有数据。
+     2026-12-07 仿真 2000 组：86 组被算到 1001 以上，最高虚增 133 级；
+     2026-09-17 对照报告也已指出「填 150 会按 201 档算，高估 124.8%」。 */
+  var LEVEL_MIN = 200, LEVEL_MAX = 1001;
+
+  function clampLevel(raw, def) {
+    var v = parseInt(raw, 10);
+    if (!v || isNaN(v)) v = (def === undefined ? LEVEL_MIN : def);
+    return Math.min(LEVEL_MAX, Math.max(LEVEL_MIN, v));
+  }
+
   /* ---------- 升级消耗模型（range → tiers → per_level，同 Python UpgradeCostModel） ---------- */
   function costForLevel(model, level) {
     if (model.range_start !== null && model.range_start !== undefined &&
@@ -168,6 +181,9 @@
     parseNumber: parseNumber,
     num: num,
     parseRate: parseRate,
+    LEVEL_MIN: LEVEL_MIN,
+    LEVEL_MAX: LEVEL_MAX,
+    clampLevel: clampLevel,
     costForLevel: costForLevel,
     costForLevels: costForLevels,
     affordableLevels: affordableLevels,

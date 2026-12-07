@@ -862,11 +862,16 @@
       return { name: def.name, quantity: parseInt(f[def.id] || 0, 10), options: def.options };
     });
     var openDate = f.future_open ? new Date(f.future_open + "T00:00:00") : null;
+    /* 等级边界：见 core.js clampLevel（200~1001）。越界值回写输入框，用户能看见被纠正。
+       R108 重构后 buildSnapshot 由 calculate() 传入 currentLevel，故在此收敛入参。 */
+    currentLevel = C.clampLevel(currentLevel, 474);
+    if (String(currentLevel) !== String(f.current).trim()) setVal("f_current", currentLevel);
+
     var snap = {
       recorded_at: f.recorded ? new Date(f.recorded + "T00:00:00") : new Date(),
       current_sync_level: currentLevel,
-      target_sync_level: parseInt(f.target, 10) || 481,
-      alternate_target_level: parseInt(f.alternate, 10) || 501,
+      target_sync_level: C.clampLevel(f.target, 481),
+      alternate_target_level: C.clampLevel(f.alternate, 501),
       base_level: parseInt(f.base, 10) || 483,
       income_per_hour: income,
       future_base_level: futureBase || (parseInt(f.future_base, 10) || null),

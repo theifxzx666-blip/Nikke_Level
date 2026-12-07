@@ -1,0 +1,12 @@
+const path = require('path');
+require('../js/core.js');
+require('../js/boxes.js');
+require('../js/scenarios.js');
+const C = globalThis.NikkeCore, B = globalThis.NikkeBoxes, S = globalThis.NikkeScenarios;
+console.log('core:', typeof C.costForLevel, 'boxes:', typeof B.optimizeSelectableForTarget, 'scen:', typeof S.immediateLevels);
+const fs = require('fs');
+const tiers = JSON.parse(fs.readFileSync(path.join(__dirname,'../data/level_cost_table.json'),'utf8')).tiers;
+const inc = JSON.parse(fs.readFileSync(path.join(__dirname,'../data/outpost_income.json'),'utf8')).by_level;
+const row = inc['800'];
+console.log('lv800 income(mul):', row.credit_mul, row.battle_data_mul, row.core_dust_mul);
+console.log('tier[0]:', tiers[0].level, tiers[0].credit, 'tiers=', tiers.length);

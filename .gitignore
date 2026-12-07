@@ -9,6 +9,9 @@ __pycache__/
 _cdp_*.js
 *_out.txt
 
+# 仿真对拍输出（node sim/run.js 可再生）
+sim/out/
+
 # ===== 系统垃圾 =====
 .DS_Store
 Thumbs.db
