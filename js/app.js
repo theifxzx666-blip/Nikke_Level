@@ -123,13 +123,21 @@
   };
 
   /* ---------- 表单值读写 ---------- */
+  /* 本地日历 YYYY-MM-DD（不能用 toISOString：本地零点会退到前一天） */
+  function todayISO() {
+    var d = new Date(), m = d.getMonth() + 1, day = d.getDate();
+    return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
+  }
   function defaultForm() {
     return {
-      recorded: "2026-09-02", current: "489", target: "501", alternate: "521",
+      /* 2026-12-08：原来写死 2026-09-02 / 2026-10-14，已经是过去日期，
+         新用户首屏会把「数据日期」当 97 天前、把「开放日」算成历史日期。
+         改法：数据日期取今天；开放日留空 = 不推算开放日（与 R109「关卡未选就不推算」同口径）。 */
+      recorded: todayISO(), current: "489", target: "501", alternate: "521",
       normal_stage: "", hard_stage: "", base: "518", tactics: "是",
       credit_rate: "59860/h", battle_rate: "600440/h", dust_rate: "91.95/h",
       wipeouts: "1", wipeout_hours: "2", completed: "1", daily_full: "是", reset_time: "04:00",
-      future_open: "2026-10-14", future_normal_stage: "", future_hard_stage: "", future_base: "535",
+      future_open: "", future_normal_stage: "", future_hard_stage: "", future_base: "535",
       future_credit: "61110/h", future_battle: "614880/h", future_dust: "102.41/h",
       bare_credit: "66605K", bare_battle: "302M", bare_dust: "13591",
       stage_clear_mode: "只计普通", stage_clear_credit: "15193.2", stage_clear_battle: "45113.6", stage_clear_dust: "370",
