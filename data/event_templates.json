@@ -1,9 +1,9 @@
 {
-  "_note": "活动收益模板库。结构与 活动收益引擎/skills/activity_income.py 的 instantiate/aggregate 兼容；数值源自 活动收益引擎/data/template_{small,large}.json（禁止手写）。duration = 活动窗口内「凌晨 04:00 服务器重置」的次数；结束时刻那次 04:00 不算新的一天。",
+  "_note": "活动收益模板库。结构与 活动收益引擎/skills/activity_income.py 的 instantiate/aggregate 兼容；数值源自 活动收益引擎/data/template_{small,large}.json 与各期官方拆包（禁止手写）。duration = 活动窗口内「凌晨 04:00 服务器重置」的次数；结束时刻那次 04:00 不算新的一天。模板按「持续时长 + 有无地图 + 数值版本」通用分类，不按活动名称建档；各期拆包锚点记在 _src_note。",
   "_source": "D:/Codex/Nikke/02_工位/20_分析计算/等级计算/活动收益引擎/data/",
   "_challenge_note": "挑战关卡开放日 = 首通奖励(first) + 通关奖励(sweep)，其后每日 = 通关奖励；由引擎 aggregate 实现。challenges 的 first/sweep 均为官方拆包精确值（EventDungeonStageTable 首通奖励 / 重复通关奖励），未取整。",
   "_box_note": "引擎箱键含 1h/2h/12h 三资源盒与挑战者箱、成长套组 1h/8h/12h、方舟箱；12h 三资源盒来自 14 天活动签到（第5天）。",
-  "_map_note": "21 天变体的 tasks.tokens 含活动地图隐藏道具 1200（30 件、无前置，可全拿）；28 天蓝本 ABSOLUTE 无地图。",
+  "_map_note": "21 天变体的 tasks.tokens 含活动地图隐藏道具 1200（30 件、无前置，可全拿）；28 天蓝本 ABSOLUTE 无地图。模板按「持续时长 + 有无地图」通用分类，不按活动名称建档。",
   "_verified": "2026-10-12 对照 5 份官方拆包表逐项复核（docs/活动模板-官方拆包数据核对报告.md）",
   "schemaVersion": 2,
   "templates": {
@@ -444,6 +444,966 @@
         }
       },
       "_checkin_note": "官方 LoginEventTable（JUVENILE DAYS 10036 / WISDOM SPRING 10047 / COLORLESS 10037 三份一致）：第2、6天 方舟 I×12，第5天 信用点盒/战斗数据辑盒/芯尘盒（12小时收益）各1。签到逐期不同（方舟 I 有 12×2 与 10×1 两种），此处取典型值。"
+    },
+    "small14_v2": {
+      "event": "14 天小活动通用模板（B 版本）：24 关 + 挑战 5 关 + 每日任务 + 商店",
+      "type": "small14_v2",
+      "duration": 14,
+      "rush_buy": {
+        "H": 45
+      },
+      "stage_target": "H1-11",
+      "challenges": [
+        {
+          "id": "1-1",
+          "open_day": 0,
+          "first": {
+            "credit": 19320,
+            "battle": 456292,
+            "dust": 16,
+            "recruit_ticket": 1
+          },
+          "sweep": {
+            "credit": 9660,
+            "battle": 228146,
+            "dust": 8
+          }
+        },
+        {
+          "id": "1-2",
+          "open_day": 3,
+          "first": {
+            "credit": 58680,
+            "battle": 1634395,
+            "dust": 32,
+            "quality_invite": 5
+          },
+          "sweep": {
+            "credit": 29340,
+            "battle": 817197,
+            "dust": 16
+          }
+        },
+        {
+          "id": "1-3",
+          "open_day": 6,
+          "first": {
+            "credit": 97320,
+            "battle": 3169236,
+            "dust": 48,
+            "quality_invite": 5
+          },
+          "sweep": {
+            "credit": 48660,
+            "battle": 1584618,
+            "dust": 24
+          }
+        },
+        {
+          "id": "1-4",
+          "open_day": 9,
+          "first": {
+            "credit": 207960,
+            "quality_invite": 5,
+            "challenger_box": 42
+          },
+          "sweep": {
+            "credit": 103980,
+            "challenger_box": 21
+          }
+        },
+        {
+          "id": "1-5",
+          "open_day": 12,
+          "first": {
+            "credit": 232160,
+            "quality_invite": 5,
+            "challenger_box": 50
+          },
+          "sweep": {
+            "credit": 116080,
+            "challenger_box": 25
+          }
+        }
+      ],
+      "stages": [
+        {
+          "id": "N1-1",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "防御型碎片x10"
+        },
+        {
+          "id": "N1-2",
+          "open_day": 0,
+          "tokens": 20,
+          "reward": {
+            "credit_box_1h": 1
+          }
+        },
+        {
+          "id": "N1-3",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "泰特拉碎片x10"
+        },
+        {
+          "id": "N1-4",
+          "open_day": 0,
+          "tokens": 20,
+          "reward": {
+            "battle_box_1h": 1
+          }
+        },
+        {
+          "id": "N1-5",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "攻击型碎片x10"
+        },
+        {
+          "id": "N1-6",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "米西利斯碎片x10"
+        },
+        {
+          "id": "N1-7",
+          "open_day": 0,
+          "tokens": 20,
+          "reward": {
+            "credit_box_1h": 2
+          }
+        },
+        {
+          "id": "N1-8",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "支援型碎片x10"
+        },
+        {
+          "id": "N1-9",
+          "open_day": 0,
+          "tokens": 30,
+          "reward": {
+            "battle_box_1h": 2
+          }
+        },
+        {
+          "id": "N1-10",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "极乐净土碎片x10"
+        },
+        {
+          "id": "N1-11",
+          "open_day": 0,
+          "tokens": 30,
+          "reward": {
+            "dust_box_1h": 2
+          }
+        },
+        {
+          "id": "N1-12",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "朝圣者碎片x10"
+        },
+        {
+          "id": "H1-1",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "防御型碎片x20"
+        },
+        {
+          "id": "H1-2",
+          "open_day": 7,
+          "tokens": 40,
+          "reward": {
+            "credit_box_1h": 3
+          }
+        },
+        {
+          "id": "H1-3",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "泰特拉碎片x20"
+        },
+        {
+          "id": "H1-4",
+          "open_day": 7,
+          "tokens": 40,
+          "reward": {
+            "battle_box_1h": 3
+          }
+        },
+        {
+          "id": "H1-5",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "攻击型碎片x20"
+        },
+        {
+          "id": "H1-6",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "米西利斯碎片x20"
+        },
+        {
+          "id": "H1-7",
+          "open_day": 7,
+          "tokens": 40,
+          "reward": {
+            "credit_box_1h": 4
+          }
+        },
+        {
+          "id": "H1-8",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "支援型碎片x20"
+        },
+        {
+          "id": "H1-9",
+          "open_day": 7,
+          "tokens": 50,
+          "reward": {
+            "battle_box_1h": 4
+          }
+        },
+        {
+          "id": "H1-10",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "极乐净土碎片x20"
+        },
+        {
+          "id": "H1-11",
+          "open_day": 7,
+          "tokens": 50,
+          "reward": {
+            "dust_box_1h": 4
+          }
+        },
+        {
+          "id": "H1-12",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "朝圣者碎片x20"
+        }
+      ],
+      "tasks": {
+        "tokens": 8300,
+        "one_time": true,
+        "note": "拆包 EventMissionList Group 7703：26 条一次性挑战任务合计 8300 代币；未见独立每日任务组。"
+      },
+      "shop": {
+        "items": [
+          {
+            "name": "狗牌x1",
+            "fixed": true,
+            "cost": 2000,
+            "count": 1,
+            "reward": {}
+          },
+          {
+            "name": "高级招募券x1",
+            "fixed": true,
+            "cost": 400,
+            "count": 10,
+            "reward": {}
+          },
+          {
+            "name": "招募券x1",
+            "fixed": true,
+            "cost": 400,
+            "count": 10,
+            "reward": {}
+          },
+          {
+            "name": "技能手册Ix32",
+            "fixed": true,
+            "cost": 80,
+            "count": 5,
+            "reward": {}
+          },
+          {
+            "name": "爆裂手册Ix16",
+            "fixed": true,
+            "cost": 80,
+            "count": 5,
+            "reward": {}
+          },
+          {
+            "name": "技能手册IIx24",
+            "fixed": true,
+            "cost": 100,
+            "count": 5,
+            "reward": {}
+          },
+          {
+            "name": "爆裂手册IIx12",
+            "fixed": true,
+            "cost": 100,
+            "count": 5,
+            "reward": {}
+          },
+          {
+            "name": "战斗数据辑盒(2h)x3",
+            "fixed": true,
+            "cost": 250,
+            "count": 4,
+            "reward": {
+              "battle_box_2h": 3
+            }
+          },
+          {
+            "name": "芯尘盒(2h)x3",
+            "fixed": true,
+            "cost": 250,
+            "count": 4,
+            "reward": {
+              "dust_box_2h": 3
+            }
+          },
+          {
+            "name": "攻击型碎片x30",
+            "fixed": true,
+            "cost": 60,
+            "count": 2,
+            "reward": {}
+          },
+          {
+            "name": "防御型碎片x30",
+            "fixed": true,
+            "cost": 60,
+            "count": 2,
+            "reward": {}
+          },
+          {
+            "name": "支援型碎片x30",
+            "fixed": true,
+            "cost": 60,
+            "count": 2,
+            "reward": {}
+          },
+          {
+            "name": "极乐净土碎片x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 1,
+            "reward": {}
+          },
+          {
+            "name": "米西利斯碎片x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 1,
+            "reward": {}
+          },
+          {
+            "name": "泰特拉碎片x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 1,
+            "reward": {}
+          },
+          {
+            "name": "朝圣者碎片x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 1,
+            "reward": {}
+          },
+          {
+            "name": "异常碎片x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 1,
+            "reward": {}
+          },
+          {
+            "name": "循环能量x10",
+            "fixed": true,
+            "cost": 50,
+            "count": 10,
+            "reward": {}
+          },
+          {
+            "name": "芯尘x30",
+            "fixed": true,
+            "cost": 300,
+            "count": 50,
+            "reward": {
+              "dust": 30
+            }
+          },
+          {
+            "name": "信用点x2000",
+            "fixed": false,
+            "cost": 10,
+            "count": -1,
+            "reward": {
+              "credit": 2000
+            }
+          }
+        ]
+      },
+      "stage_blocks": [
+        {
+          "id": "N",
+          "open_day": 0,
+          "rush": false,
+          "chapters": [
+            "N1-1",
+            "N1-2",
+            "N1-3",
+            "N1-4",
+            "N1-5",
+            "N1-6",
+            "N1-7",
+            "N1-8",
+            "N1-9",
+            "N1-10",
+            "N1-11",
+            "N1-12"
+          ]
+        },
+        {
+          "id": "H",
+          "open_day": 7,
+          "rush": true,
+          "chapters": [
+            "H1-1",
+            "H1-2",
+            "H1-3",
+            "H1-4",
+            "H1-5",
+            "H1-6",
+            "H1-7",
+            "H1-8",
+            "H1-9",
+            "H1-10",
+            "H1-11",
+            "H1-12"
+          ]
+        }
+      ],
+      "base_income": {
+        "credit": 59860,
+        "battle": 600440,
+        "dust": 91.95
+      },
+      "label": "14天小活动（B）",
+      "daily_task": {
+        "per_day": {
+          "growth_box_1h": 1
+        }
+      },
+      "checkin": [
+        {
+          "offset_day": 1,
+          "reward": {
+            "ark_box": 12
+          },
+          "note": "活动第2天 · 方舟官方补给物资 I×12"
+        },
+        {
+          "offset_day": 4,
+          "reward": {
+            "credit_box_12h": 1,
+            "battle_box_12h": 1,
+            "dust_box_12h": 1
+          },
+          "note": "活动第5天 · 信用点盒/战斗数据辑盒/芯尘盒（12小时收益）各1"
+        },
+        {
+          "offset_day": 5,
+          "reward": {
+            "ark_box": 12
+          },
+          "note": "活动第6天 · 方舟官方补给物资 I×12"
+        }
+      ],
+      "_src_note": "拆包锚点 EventStory 10077 / EventManager 40077 / 商店 9007701；拆包无独立每日任务/签到，daily_task 与 checkin 沿用 small14 同类口径。"
+    },
+    "small14_v3": {
+      "event": "14 天小活动通用模板（C 版本）：24 关 + 挑战 5 关 + 每日任务 + 商店",
+      "type": "small14_v3",
+      "duration": 14,
+      "rush_buy": {
+        "H": 45
+      },
+      "stage_target": "H1-11",
+      "challenges": [
+        {
+          "id": "1-1",
+          "open_day": 0,
+          "first": {
+            "credit": 19320,
+            "battle": 456292,
+            "dust": 16,
+            "recruit_ticket": 1
+          },
+          "sweep": {
+            "credit": 9660,
+            "battle": 228146,
+            "dust": 8
+          }
+        },
+        {
+          "id": "1-2",
+          "open_day": 3,
+          "first": {
+            "credit": 58680,
+            "battle": 1634395,
+            "dust": 32
+          },
+          "sweep": {
+            "credit": 29340,
+            "battle": 817197,
+            "dust": 16
+          }
+        },
+        {
+          "id": "1-3",
+          "open_day": 6,
+          "first": {
+            "credit": 97320,
+            "battle": 3169236,
+            "dust": 48
+          },
+          "sweep": {
+            "credit": 48660,
+            "battle": 1584618,
+            "dust": 24
+          }
+        },
+        {
+          "id": "1-4",
+          "open_day": 9,
+          "first": {
+            "credit": 207960,
+            "challenger_box": 42
+          },
+          "sweep": {
+            "credit": 103980,
+            "challenger_box": 21
+          }
+        },
+        {
+          "id": "1-5",
+          "open_day": 12,
+          "first": {
+            "credit": 232160,
+            "challenger_box": 50
+          },
+          "sweep": {
+            "credit": 116080,
+            "challenger_box": 25
+          }
+        }
+      ],
+      "stages": [
+        {
+          "id": "N1-1",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "防御型碎片x10"
+        },
+        {
+          "id": "N1-2",
+          "open_day": 0,
+          "tokens": 20,
+          "reward": {
+            "credit_box_1h": 1
+          }
+        },
+        {
+          "id": "N1-3",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "泰特拉碎片x10"
+        },
+        {
+          "id": "N1-4",
+          "open_day": 0,
+          "tokens": 20,
+          "reward": {
+            "battle_box_1h": 1
+          }
+        },
+        {
+          "id": "N1-5",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "攻击型碎片x10"
+        },
+        {
+          "id": "N1-6",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "米西利斯碎片x10"
+        },
+        {
+          "id": "N1-7",
+          "open_day": 0,
+          "tokens": 20,
+          "reward": {
+            "credit_box_1h": 2
+          }
+        },
+        {
+          "id": "N1-8",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "支援型碎片x10"
+        },
+        {
+          "id": "N1-9",
+          "open_day": 0,
+          "tokens": 30,
+          "reward": {
+            "battle_box_1h": 2
+          }
+        },
+        {
+          "id": "N1-10",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "极乐净土碎片x10"
+        },
+        {
+          "id": "N1-11",
+          "open_day": 0,
+          "tokens": 30,
+          "reward": {
+            "dust_box_1h": 2
+          }
+        },
+        {
+          "id": "N1-12",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "朝圣者碎片x10"
+        },
+        {
+          "id": "H1-1",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "防御型碎片x20"
+        },
+        {
+          "id": "H1-2",
+          "open_day": 7,
+          "tokens": 40,
+          "reward": {
+            "credit_box_1h": 3
+          }
+        },
+        {
+          "id": "H1-3",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "泰特拉碎片x20"
+        },
+        {
+          "id": "H1-4",
+          "open_day": 7,
+          "tokens": 40,
+          "reward": {
+            "battle_box_1h": 3
+          }
+        },
+        {
+          "id": "H1-5",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "攻击型碎片x20"
+        },
+        {
+          "id": "H1-6",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "米西利斯碎片x20"
+        },
+        {
+          "id": "H1-7",
+          "open_day": 7,
+          "tokens": 40,
+          "reward": {
+            "credit_box_1h": 4
+          }
+        },
+        {
+          "id": "H1-8",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "支援型碎片x20"
+        },
+        {
+          "id": "H1-9",
+          "open_day": 7,
+          "tokens": 50,
+          "reward": {
+            "battle_box_1h": 4
+          }
+        },
+        {
+          "id": "H1-10",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "极乐净土碎片x20"
+        },
+        {
+          "id": "H1-11",
+          "open_day": 7,
+          "tokens": 50,
+          "reward": {
+            "dust_box_1h": 4
+          }
+        },
+        {
+          "id": "H1-12",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "朝圣者碎片x20"
+        }
+      ],
+      "tasks": {
+        "tokens": 8300,
+        "one_time": true,
+        "note": "拆包 EventMissionList Group 10003：26 条一次性挑战任务合计 8300 代币；未见独立每日任务组。"
+      },
+      "shop": {
+        "items": [
+          {
+            "name": "狗牌x1",
+            "fixed": true,
+            "cost": 2000,
+            "count": 1,
+            "reward": {}
+          },
+          {
+            "name": "高级招募券x1",
+            "fixed": true,
+            "cost": 400,
+            "count": 10,
+            "reward": {}
+          },
+          {
+            "name": "招募券x1",
+            "fixed": true,
+            "cost": 400,
+            "count": 10,
+            "reward": {}
+          },
+          {
+            "name": "技能手册Ix32",
+            "fixed": true,
+            "cost": 80,
+            "count": 5,
+            "reward": {}
+          },
+          {
+            "name": "爆裂手册Ix16",
+            "fixed": true,
+            "cost": 80,
+            "count": 5,
+            "reward": {}
+          },
+          {
+            "name": "技能手册IIx24",
+            "fixed": true,
+            "cost": 100,
+            "count": 5,
+            "reward": {}
+          },
+          {
+            "name": "爆裂手册IIx12",
+            "fixed": true,
+            "cost": 100,
+            "count": 5,
+            "reward": {}
+          },
+          {
+            "name": "战斗数据辑盒(2h)x3",
+            "fixed": true,
+            "cost": 250,
+            "count": 4,
+            "reward": {
+              "battle_box_2h": 3
+            }
+          },
+          {
+            "name": "芯尘盒(2h)x3",
+            "fixed": true,
+            "cost": 250,
+            "count": 4,
+            "reward": {
+              "dust_box_2h": 3
+            }
+          },
+          {
+            "name": "攻击型碎片x30",
+            "fixed": true,
+            "cost": 60,
+            "count": 2,
+            "reward": {}
+          },
+          {
+            "name": "防御型碎片x30",
+            "fixed": true,
+            "cost": 60,
+            "count": 2,
+            "reward": {}
+          },
+          {
+            "name": "支援型碎片x30",
+            "fixed": true,
+            "cost": 60,
+            "count": 2,
+            "reward": {}
+          },
+          {
+            "name": "极乐净土碎片x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 1,
+            "reward": {}
+          },
+          {
+            "name": "米西利斯碎片x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 1,
+            "reward": {}
+          },
+          {
+            "name": "泰特拉碎片x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 1,
+            "reward": {}
+          },
+          {
+            "name": "朝圣者碎片x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 1,
+            "reward": {}
+          },
+          {
+            "name": "异常碎片x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 1,
+            "reward": {}
+          },
+          {
+            "name": "循环能量x10",
+            "fixed": true,
+            "cost": 50,
+            "count": 10,
+            "reward": {}
+          },
+          {
+            "name": "芯尘x30",
+            "fixed": true,
+            "cost": 300,
+            "count": 50,
+            "reward": {
+              "dust": 30
+            }
+          },
+          {
+            "name": "信用点x2000",
+            "fixed": false,
+            "cost": 10,
+            "count": -1,
+            "reward": {
+              "credit": 2000
+            }
+          }
+        ]
+      },
+      "stage_blocks": [
+        {
+          "id": "N",
+          "open_day": 0,
+          "rush": false,
+          "chapters": [
+            "N1-1",
+            "N1-2",
+            "N1-3",
+            "N1-4",
+            "N1-5",
+            "N1-6",
+            "N1-7",
+            "N1-8",
+            "N1-9",
+            "N1-10",
+            "N1-11",
+            "N1-12"
+          ]
+        },
+        {
+          "id": "H",
+          "open_day": 7,
+          "rush": true,
+          "chapters": [
+            "H1-1",
+            "H1-2",
+            "H1-3",
+            "H1-4",
+            "H1-5",
+            "H1-6",
+            "H1-7",
+            "H1-8",
+            "H1-9",
+            "H1-10",
+            "H1-11",
+            "H1-12"
+          ]
+        }
+      ],
+      "base_income": {
+        "credit": 59860,
+        "battle": 600440,
+        "dust": 91.95
+      },
+      "label": "14天小活动（C）",
+      "daily_task": {
+        "per_day": {
+          "growth_box_1h": 1
+        }
+      },
+      "checkin": [
+        {
+          "offset_day": 1,
+          "reward": {
+            "ark_box": 12
+          },
+          "note": "活动第2天 · 方舟官方补给物资 I×12"
+        },
+        {
+          "offset_day": 4,
+          "reward": {
+            "credit_box_12h": 1,
+            "battle_box_12h": 1,
+            "dust_box_12h": 1
+          },
+          "note": "活动第5天 · 信用点盒/战斗数据辑盒/芯尘盒（12小时收益）各1"
+        },
+        {
+          "offset_day": 5,
+          "reward": {
+            "ark_box": 12
+          },
+          "note": "活动第6天 · 方舟官方补给物资 I×12"
+        }
+      ],
+      "_src_note": "拆包锚点 EventStory 10100 / EventManager 40100 / 商店 9010001；拆包无独立每日任务/签到，daily_task 与 checkin 沿用 small14 同类口径。"
     },
     "large21": {
       "event": "大型活动收益模板（28天基准；21天为时长变体）",
@@ -1016,14 +1976,14 @@
       "_daily_note": "每日任务（2026-10-11 用户更新源 txt）：信用点盒1h、芯尘盒1h、成长套组1h、方舟官方补给物资Ⅰ 各1；token=120 代币/日由引擎逐日入店币池（先于商店结算）。",
       "_checkin_note": "签到的 offset_day 为相对活动开始日的偏移（0 起算）；「活动第 N 天」= offset_day N-1"
     },
-    "large28": {
-      "event": "大型活动收益模板（28天基准；21天为时长变体）",
-      "type": "large28",
-      "duration": 28,
+    "large21_v2": {
+      "event": "21 天大活动通用模板（B 版本）：36 关 + 挑战 7 关 + 每日任务 + 商店",
+      "type": "large21_v2",
+      "duration": 21,
       "rush_buy": {
-        "S2H": 70
+        "P2H": 70
       },
-      "stage_target": "S2H1-11",
+      "stage_target": "P2H1-11",
       "challenges": [
         {
           "id": "1-1",
@@ -1044,7 +2004,6 @@
           "id": "1-2",
           "open_day": 3,
           "first": {
-            "quality_invite": 5,
             "credit": 58680,
             "battle": 1634395,
             "dust": 32
@@ -1059,7 +2018,6 @@
           "id": "1-3",
           "open_day": 6,
           "first": {
-            "quality_invite": 5,
             "credit": 97320,
             "battle": 3169236,
             "dust": 48
@@ -1074,7 +2032,6 @@
           "id": "1-4",
           "open_day": 9,
           "first": {
-            "quality_invite": 5,
             "credit": 180240,
             "challenger_box": 40
           },
@@ -1087,7 +2044,6 @@
           "id": "1-5",
           "open_day": 12,
           "first": {
-            "quality_invite": 5,
             "credit": 207960,
             "challenger_box": 44
           },
@@ -1100,7 +2056,6 @@
           "id": "1-6",
           "open_day": 15,
           "first": {
-            "quality_invite": 5,
             "credit": 222360,
             "challenger_box": 46
           },
@@ -1113,7 +2068,6 @@
           "id": "1-7",
           "open_day": 18,
           "first": {
-            "quality_invite": 5,
             "credit": 243120,
             "challenger_box": 50
           },
@@ -1125,256 +2079,256 @@
       ],
       "stages": [
         {
-          "id": "S1N1-1",
+          "id": "P1N1-1",
           "open_day": 0,
-          "tokens": 50,
-          "misc": "极乐净土机x10"
+          "tokens": 0,
+          "misc": "极乐净土碎片x10"
         },
         {
-          "id": "S1N1-2",
+          "id": "P1N1-2",
           "open_day": 0,
-          "tokens": 90,
+          "tokens": 40,
           "reward": {
             "credit_box_1h": 1
           }
         },
         {
-          "id": "S1N1-3",
+          "id": "P1N1-3",
           "open_day": 0,
-          "tokens": 50,
-          "misc": "辅助机x10"
+          "tokens": 0,
+          "misc": "支援型碎片x10"
         },
         {
-          "id": "S1N1-4",
+          "id": "P1N1-4",
           "open_day": 0,
-          "tokens": 90,
+          "tokens": 40,
           "reward": {
             "battle_box_1h": 1
           }
         },
         {
-          "id": "S1N1-5",
+          "id": "P1N1-5",
           "open_day": 0,
-          "tokens": 50,
-          "misc": "米西利斯机x10"
+          "tokens": 0,
+          "misc": "米西利斯碎片x10"
         },
         {
-          "id": "S1N1-6",
+          "id": "P1N1-6",
           "open_day": 0,
-          "tokens": 50,
-          "misc": "火力机x10"
+          "tokens": 0,
+          "misc": "攻击型碎片x10"
         },
         {
-          "id": "S1N1-7",
+          "id": "P1N1-7",
           "open_day": 0,
-          "tokens": 90,
+          "tokens": 40,
           "reward": {
             "credit_box_1h": 2
           }
         },
         {
-          "id": "S1N1-8",
+          "id": "P1N1-8",
           "open_day": 0,
-          "tokens": 50,
-          "misc": "防御机x10"
+          "tokens": 0,
+          "misc": "泰特拉碎片x10"
         },
         {
-          "id": "S1N1-9",
+          "id": "P1N1-9",
           "open_day": 0,
-          "tokens": 90,
+          "tokens": 40,
           "reward": {
             "battle_box_1h": 2
           }
         },
         {
-          "id": "S1N1-10",
+          "id": "P1N1-10",
           "open_day": 0,
-          "tokens": 50,
-          "misc": "泰特拉机x10"
+          "tokens": 0,
+          "misc": "防御型碎片x10"
         },
         {
-          "id": "S1N1-11",
+          "id": "P1N1-11",
           "open_day": 0,
-          "tokens": 90,
+          "tokens": 40,
           "reward": {
             "dust_box_1h": 2
           }
         },
         {
-          "id": "S1N1-12",
+          "id": "P1N1-12",
           "open_day": 0,
-          "tokens": 50,
-          "misc": "朝圣机x10"
+          "tokens": 0,
+          "misc": "朝圣者碎片x10"
         },
         {
-          "id": "S2N1-1",
+          "id": "P2N1-1",
           "open_day": 7,
-          "tokens": 50,
-          "misc": "反常机x10"
+          "tokens": 0,
+          "misc": "异常碎片x10"
         },
         {
-          "id": "S2N1-2",
+          "id": "P2N1-2",
           "open_day": 7,
-          "tokens": 90,
+          "tokens": 40,
           "reward": {
             "credit_box_1h": 2
           }
         },
         {
-          "id": "S2N1-3",
+          "id": "P2N1-3",
           "open_day": 7,
-          "tokens": 50,
-          "misc": "辅助机x10"
+          "tokens": 0,
+          "misc": "支援型碎片x10"
         },
         {
-          "id": "S2N1-4",
+          "id": "P2N1-4",
           "open_day": 7,
-          "tokens": 90,
+          "tokens": 40,
           "reward": {
             "battle_box_1h": 2
           }
         },
         {
-          "id": "S2N1-5",
+          "id": "P2N1-5",
           "open_day": 7,
-          "tokens": 50,
-          "misc": "米西利斯机x10"
+          "tokens": 0,
+          "misc": "米西利斯碎片x10"
         },
         {
-          "id": "S2N1-6",
+          "id": "P2N1-6",
           "open_day": 7,
-          "tokens": 50,
-          "misc": "反常机x10"
+          "tokens": 0,
+          "misc": "异常碎片x10"
         },
         {
-          "id": "S2N1-7",
+          "id": "P2N1-7",
           "open_day": 7,
-          "tokens": 100,
+          "tokens": 50,
           "reward": {
             "credit_box_1h": 2
           }
         },
         {
-          "id": "S2N1-8",
+          "id": "P2N1-8",
           "open_day": 7,
-          "tokens": 50,
-          "misc": "泰特拉机x10"
+          "tokens": 0,
+          "misc": "泰特拉碎片x10"
         },
         {
-          "id": "S2N1-9",
+          "id": "P2N1-9",
           "open_day": 7,
-          "tokens": 100,
+          "tokens": 50,
           "reward": {
             "battle_box_1h": 2
           }
         },
         {
-          "id": "S2N1-10",
+          "id": "P2N1-10",
           "open_day": 7,
-          "tokens": 50,
-          "misc": "极乐净土机x10"
+          "tokens": 0,
+          "misc": "极乐净土碎片x10"
         },
         {
-          "id": "S2N1-11",
+          "id": "P2N1-11",
           "open_day": 7,
-          "tokens": 100,
+          "tokens": 50,
           "reward": {
             "dust_box_1h": 2
           }
         },
         {
-          "id": "S2N1-12",
+          "id": "P2N1-12",
           "open_day": 7,
-          "tokens": 50,
-          "misc": "反常机x10"
+          "tokens": 0,
+          "misc": "异常碎片x10"
         },
         {
-          "id": "S2H1-1",
+          "id": "P2H1-1",
           "open_day": 14,
-          "tokens": 50,
-          "misc": "辅助机x10"
+          "tokens": 0,
+          "misc": "支援型碎片x10"
         },
         {
-          "id": "S2H1-2",
+          "id": "P2H1-2",
           "open_day": 14,
-          "tokens": 100,
+          "tokens": 50,
           "reward": {
             "credit_box_1h": 3
           }
         },
         {
-          "id": "S2H1-3",
+          "id": "P2H1-3",
           "open_day": 14,
-          "tokens": 50,
-          "misc": "极乐机x10"
+          "tokens": 0,
+          "misc": "极乐净土碎片x20"
         },
         {
-          "id": "S2H1-4",
+          "id": "P2H1-4",
           "open_day": 14,
-          "tokens": 100,
+          "tokens": 50,
           "reward": {
             "battle_box_1h": 3
           }
         },
         {
-          "id": "S2H1-5",
+          "id": "P2H1-5",
           "open_day": 14,
-          "tokens": 50,
-          "misc": "米西机x10"
+          "tokens": 0,
+          "misc": "米西利斯碎片x20"
         },
         {
-          "id": "S2H1-6",
+          "id": "P2H1-6",
           "open_day": 14,
-          "tokens": 50,
-          "misc": "火力机x10"
+          "tokens": 0,
+          "misc": "攻击型碎片x20"
         },
         {
-          "id": "S2H1-7",
+          "id": "P2H1-7",
           "open_day": 14,
-          "tokens": 100,
+          "tokens": 50,
           "reward": {
             "credit_box_1h": 4
           }
         },
         {
-          "id": "S2H1-8",
+          "id": "P2H1-8",
           "open_day": 14,
-          "tokens": 50,
-          "misc": "泰特拉机x10"
+          "tokens": 0,
+          "misc": "泰特拉碎片x20"
         },
         {
-          "id": "S2H1-9",
+          "id": "P2H1-9",
           "open_day": 14,
-          "tokens": 100,
+          "tokens": 50,
           "reward": {
             "battle_box_1h": 4
           }
         },
         {
-          "id": "S2H1-10",
+          "id": "P2H1-10",
           "open_day": 14,
-          "tokens": 50,
-          "misc": "防御机x10"
+          "tokens": 0,
+          "misc": "防御型碎片x20"
         },
         {
-          "id": "S2H1-11",
+          "id": "P2H1-11",
           "open_day": 14,
-          "tokens": 100,
+          "tokens": 50,
           "reward": {
             "dust_box_1h": 4
           }
         },
         {
-          "id": "S2H1-12",
+          "id": "P2H1-12",
           "open_day": 14,
-          "tokens": 50,
-          "misc": "朝圣机x10"
+          "tokens": 0,
+          "misc": "朝圣者碎片x20"
         }
       ],
       "tasks": {
-        "tokens": 5600,
+        "tokens": 13100,
         "one_time": true,
-        "note": "官方 EventMissionListTable Group 8603：12/24/36 关各 450/称号/450 = 900；36 关逐关 100×11（S1N）+ 100×12（S2N）+ 200×12（S2H）= 4700 → 合计 5600。旧值 6050 系笔误（模板自身分项和即为 5600）。"
+        "note": "拆包 EventMissionList Group 9803：39 条一次性挑战任务合计 13100 代币；无地图隐藏道具。"
       },
       "shop": {
         "items": [
@@ -1389,14 +2343,42 @@
             "name": "高级招募券x1",
             "fixed": true,
             "cost": 400,
-            "count": 10,
+            "count": 15,
             "reward": {}
           },
           {
             "name": "招募券x1",
             "fixed": true,
             "cost": 400,
-            "count": 10,
+            "count": 15,
+            "reward": {}
+          },
+          {
+            "name": "技能手册Ix32",
+            "fixed": true,
+            "cost": 80,
+            "count": 7,
+            "reward": {}
+          },
+          {
+            "name": "爆裂手册Ix16",
+            "fixed": true,
+            "cost": 80,
+            "count": 7,
+            "reward": {}
+          },
+          {
+            "name": "技能手册IIx24",
+            "fixed": true,
+            "cost": 100,
+            "count": 7,
+            "reward": {}
+          },
+          {
+            "name": "爆裂手册IIx12",
+            "fixed": true,
+            "cost": 100,
+            "count": 7,
             "reward": {}
           },
           {
@@ -1418,60 +2400,76 @@
             }
           },
           {
-            "name": "火力型主机x30",
+            "name": "攻击型碎片x30",
             "fixed": true,
             "cost": 60,
             "count": 5,
             "reward": {}
           },
           {
-            "name": "防御型主机x30",
+            "name": "防御型碎片x30",
             "fixed": true,
             "cost": 60,
             "count": 5,
             "reward": {}
           },
           {
-            "name": "辅助型主机x30",
+            "name": "支援型碎片x30",
             "fixed": true,
             "cost": 60,
             "count": 5,
             "reward": {}
           },
           {
-            "name": "极乐净土主机x50",
+            "name": "极乐净土碎片x50",
             "fixed": true,
             "cost": 100,
             "count": 3,
             "reward": {}
           },
           {
-            "name": "米西利斯主机x50",
+            "name": "米西利斯碎片x50",
             "fixed": true,
             "cost": 100,
             "count": 3,
             "reward": {}
           },
           {
-            "name": "泰特拉主机x50",
+            "name": "泰特拉碎片x50",
             "fixed": true,
             "cost": 100,
             "count": 3,
             "reward": {}
           },
           {
-            "name": "朝圣者主机x50",
+            "name": "朝圣者碎片x50",
             "fixed": true,
             "cost": 100,
             "count": 3,
             "reward": {}
           },
           {
-            "name": "反常主机x50",
+            "name": "异常碎片x50",
             "fixed": true,
             "cost": 100,
             "count": 3,
             "reward": {}
+          },
+          {
+            "name": "循环能量x10",
+            "fixed": true,
+            "cost": 50,
+            "count": 10,
+            "reward": {}
+          },
+          {
+            "name": "芯尘x30",
+            "fixed": true,
+            "cost": 300,
+            "count": 50,
+            "reward": {
+              "dust": 30
+            }
           },
           {
             "name": "信用点x2000",
@@ -1486,60 +2484,60 @@
       },
       "stage_blocks": [
         {
-          "id": "S1N",
+          "id": "P1N",
           "open_day": 0,
           "rush": false,
           "chapters": [
-            "S1N1-1",
-            "S1N1-2",
-            "S1N1-3",
-            "S1N1-4",
-            "S1N1-5",
-            "S1N1-6",
-            "S1N1-7",
-            "S1N1-8",
-            "S1N1-9",
-            "S1N1-10",
-            "S1N1-11",
-            "S1N1-12"
+            "P1N1-1",
+            "P1N1-2",
+            "P1N1-3",
+            "P1N1-4",
+            "P1N1-5",
+            "P1N1-6",
+            "P1N1-7",
+            "P1N1-8",
+            "P1N1-9",
+            "P1N1-10",
+            "P1N1-11",
+            "P1N1-12"
           ]
         },
         {
-          "id": "S2N",
+          "id": "P2N",
           "open_day": 7,
           "rush": false,
           "chapters": [
-            "S2N1-1",
-            "S2N1-2",
-            "S2N1-3",
-            "S2N1-4",
-            "S2N1-5",
-            "S2N1-6",
-            "S2N1-7",
-            "S2N1-8",
-            "S2N1-9",
-            "S2N1-10",
-            "S2N1-11",
-            "S2N1-12"
+            "P2N1-1",
+            "P2N1-2",
+            "P2N1-3",
+            "P2N1-4",
+            "P2N1-5",
+            "P2N1-6",
+            "P2N1-7",
+            "P2N1-8",
+            "P2N1-9",
+            "P2N1-10",
+            "P2N1-11",
+            "P2N1-12"
           ]
         },
         {
-          "id": "S2H",
+          "id": "P2H",
           "open_day": 14,
           "rush": true,
           "chapters": [
-            "S2H1-1",
-            "S2H1-2",
-            "S2H1-3",
-            "S2H1-4",
-            "S2H1-5",
-            "S2H1-6",
-            "S2H1-7",
-            "S2H1-8",
-            "S2H1-9",
-            "S2H1-10",
-            "S2H1-11",
-            "S2H1-12"
+            "P2H1-1",
+            "P2H1-2",
+            "P2H1-3",
+            "P2H1-4",
+            "P2H1-5",
+            "P2H1-6",
+            "P2H1-7",
+            "P2H1-8",
+            "P2H1-9",
+            "P2H1-10",
+            "P2H1-11",
+            "P2H1-12"
           ]
         }
       ],
@@ -1548,46 +2546,46 @@
         "battle": 600440,
         "dust": 91.95
       },
+      "label": "21天大活动·地图（B）",
+      "daily_task": {
+        "per_day": {
+          "credit_box_1h": 1,
+          "dust_box_1h": 1,
+          "growth_box_1h": 1,
+          "ark_box": 1,
+          "token": 120
+        }
+      },
       "checkin": [
         {
-          "offset_day": 2,
-          "reward": {
-            "ark_box": 5
-          },
-          "note": "活动第3天 · 方舟官方补给物资 I×5"
-        },
-        {
-          "offset_day": 5,
-          "reward": {
-            "growth_box_8h": 1
-          },
-          "note": "活动第6天 · 成长套组：8H"
-        },
-        {
-          "offset_day": 8,
+          "offset_day": 3,
           "reward": {
             "ark_box": 10
-          },
-          "note": "活动第9天 · 方舟官方补给物资 I×10"
+          }
+        },
+        {
+          "offset_day": 6,
+          "reward": {
+            "growth_box_8h": 1
+          }
+        },
+        {
+          "offset_day": 7,
+          "reward": {
+            "ark_box": 15
+          }
         },
         {
           "offset_day": 11,
           "reward": {
             "growth_box_12h": 1
-          },
-          "note": "活动第12天 · 成长套组：12H"
+          }
         }
       ],
-      "label": "28天大活动",
-      "daily_task": {
-        "per_day": {
-          "growth_box_1h": 1
-        }
-      },
-      "_checkin_note": "官方 LoginEventTable EventId 10061（ABSOLUTE）：第3天 方舟 I×5、第6天 成长套组8h、第9天 方舟 I×10、第12天 成长套组12h。"
+      "_src_note": "拆包锚点 EventStory 10098 / EventManager 40098 / 商店 9009801，官方 2026-12-30 04:00 ~ 2027-01-20 03:59；拆包无独立每日任务/签到，daily_task 与 checkin 沿用 large21 同类口径。"
     },
     "large21map": {
-      "event": "COINS IN RUSH（金币追逐战 · 21 天带地图，兔女郎期 CHEERBUNNY）：2 部 36 关 + 挑战 7 关 + 每日任务 + 商店 + 14 日签到 + 活动地图",
+      "event": "21 天带地图大活动通用模板（B 蓝本）：2 部 36 关 + 挑战 7 关 + 每日任务 + 商店 + 14 日签到 + 活动地图",
       "type": "large21map",
       "duration": 21,
       "rush_buy": {
@@ -2176,7 +3174,7 @@
           }
         }
       ],
-      "label": "21天大活动·金币追逐战",
+      "label": "21天大活动·地图（C）",
       "daily_task": {
         "per_day": {
           "credit_box_1h": 1,
@@ -2192,8 +3190,1176 @@
       "_map_note": "地图 febg_coinrush_002（hud_event_field_coinsinrush）：42 件道具 = 30 件隐藏代币（50×30=1500，已并入 tasks.tokens）+ 6 件珠宝（50×6=300）+ 6 件 BGM/纪念物。",
       "_duration_note": "官方公告（12-02 更新公告 / 活动日历）：2026-12-02 04:00 ~ 2026-12-23 03:59 = 21 次 04:00 重置。此前写 14 天是把活动内的「14 日签到」当成总长。21 天亦有拆包旁证：挑战 7 关按 0/3/6/9/12/15/18 开放，最后一档第 19 天开、留 3 天打完；STORY II 官方 12-09 04:00 开放 = stage_blocks 的 open_day 7。签到仍为 14 天，两档 offset_day 5 / 11 落在窗口内。"
     },
+    "large21_v3": {
+      "event": "21 天大活动·地图通用模板（D 版本）：2 部 36 关 + 挑战 7 关 + 每日任务 + 14 日签到 + 商店 + 活动地图",
+      "type": "large21_v3",
+      "duration": 21,
+      "rush_buy": {
+        "P2H": 70
+      },
+      "stage_target": "P2H1-11",
+      "challenges": [
+        {
+          "id": "1-1",
+          "open_day": 0,
+          "first": {
+            "credit": 19320,
+            "battle": 456292,
+            "dust": 16,
+            "recruit_ticket": 1
+          },
+          "sweep": {
+            "credit": 9660,
+            "battle": 228146,
+            "dust": 8
+          }
+        },
+        {
+          "id": "1-2",
+          "open_day": 3,
+          "first": {
+            "credit": 58680,
+            "battle": 1634395,
+            "dust": 32
+          },
+          "sweep": {
+            "credit": 29340,
+            "battle": 817197,
+            "dust": 16
+          }
+        },
+        {
+          "id": "1-3",
+          "open_day": 6,
+          "first": {
+            "credit": 97320,
+            "battle": 3169236,
+            "dust": 48
+          },
+          "sweep": {
+            "credit": 48660,
+            "battle": 1584618,
+            "dust": 24
+          }
+        },
+        {
+          "id": "1-4",
+          "open_day": 9,
+          "first": {
+            "credit": 180240,
+            "challenger_box": 40
+          },
+          "sweep": {
+            "credit": 90120,
+            "challenger_box": 20
+          }
+        },
+        {
+          "id": "1-5",
+          "open_day": 12,
+          "first": {
+            "credit": 207960,
+            "challenger_box": 44
+          },
+          "sweep": {
+            "credit": 103980,
+            "challenger_box": 22
+          }
+        },
+        {
+          "id": "1-6",
+          "open_day": 15,
+          "first": {
+            "credit": 222360,
+            "challenger_box": 46
+          },
+          "sweep": {
+            "credit": 111180,
+            "challenger_box": 23
+          }
+        },
+        {
+          "id": "1-7",
+          "open_day": 18,
+          "first": {
+            "credit": 243120,
+            "challenger_box": 50
+          },
+          "sweep": {
+            "credit": 121560,
+            "challenger_box": 25
+          }
+        }
+      ],
+      "stages": [
+        {
+          "id": "P1N1-1",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "极乐净土碎片x10"
+        },
+        {
+          "id": "P1N1-2",
+          "open_day": 0,
+          "tokens": 40,
+          "reward": {
+            "credit_box_1h": 1
+          }
+        },
+        {
+          "id": "P1N1-3",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "支援型碎片x10"
+        },
+        {
+          "id": "P1N1-4",
+          "open_day": 0,
+          "tokens": 40,
+          "reward": {
+            "battle_box_1h": 1
+          }
+        },
+        {
+          "id": "P1N1-5",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "米西利斯碎片x10"
+        },
+        {
+          "id": "P1N1-6",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "攻击型碎片x10"
+        },
+        {
+          "id": "P1N1-7",
+          "open_day": 0,
+          "tokens": 40,
+          "reward": {
+            "credit_box_1h": 2
+          }
+        },
+        {
+          "id": "P1N1-8",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "泰特拉碎片x10"
+        },
+        {
+          "id": "P1N1-9",
+          "open_day": 0,
+          "tokens": 40,
+          "reward": {
+            "battle_box_1h": 2
+          }
+        },
+        {
+          "id": "P1N1-10",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "防御型碎片x10"
+        },
+        {
+          "id": "P1N1-11",
+          "open_day": 0,
+          "tokens": 40,
+          "reward": {
+            "dust_box_1h": 2
+          }
+        },
+        {
+          "id": "P1N1-12",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "朝圣者碎片x10"
+        },
+        {
+          "id": "P2N1-1",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "异常碎片x10"
+        },
+        {
+          "id": "P2N1-2",
+          "open_day": 0,
+          "tokens": 40,
+          "reward": {
+            "credit_box_1h": 2
+          }
+        },
+        {
+          "id": "P2N1-3",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "支援型碎片x10"
+        },
+        {
+          "id": "P2N1-4",
+          "open_day": 0,
+          "tokens": 40,
+          "reward": {
+            "battle_box_1h": 2
+          }
+        },
+        {
+          "id": "P2N1-5",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "米西利斯碎片x10"
+        },
+        {
+          "id": "P2N1-6",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "异常碎片x10"
+        },
+        {
+          "id": "P2N1-7",
+          "open_day": 0,
+          "tokens": 50,
+          "reward": {
+            "credit_box_1h": 2
+          }
+        },
+        {
+          "id": "P2N1-8",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "泰特拉碎片x10"
+        },
+        {
+          "id": "P2N1-9",
+          "open_day": 0,
+          "tokens": 50,
+          "reward": {
+            "battle_box_1h": 2
+          }
+        },
+        {
+          "id": "P2N1-10",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "极乐净土碎片x10"
+        },
+        {
+          "id": "P2N1-11",
+          "open_day": 0,
+          "tokens": 50,
+          "reward": {
+            "dust_box_1h": 2
+          }
+        },
+        {
+          "id": "P2N1-12",
+          "open_day": 0,
+          "tokens": 0,
+          "misc": "异常碎片x10"
+        },
+        {
+          "id": "P2H1-1",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "支援型碎片x10"
+        },
+        {
+          "id": "P2H1-2",
+          "open_day": 7,
+          "tokens": 50,
+          "reward": {
+            "credit_box_1h": 3
+          }
+        },
+        {
+          "id": "P2H1-3",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "极乐净土碎片x20"
+        },
+        {
+          "id": "P2H1-4",
+          "open_day": 7,
+          "tokens": 50,
+          "reward": {
+            "battle_box_1h": 3
+          }
+        },
+        {
+          "id": "P2H1-5",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "米西利斯碎片x20"
+        },
+        {
+          "id": "P2H1-6",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "攻击型碎片x20"
+        },
+        {
+          "id": "P2H1-7",
+          "open_day": 7,
+          "tokens": 50,
+          "reward": {
+            "credit_box_1h": 4
+          }
+        },
+        {
+          "id": "P2H1-8",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "泰特拉碎片x20"
+        },
+        {
+          "id": "P2H1-9",
+          "open_day": 7,
+          "tokens": 50,
+          "reward": {
+            "battle_box_1h": 4
+          }
+        },
+        {
+          "id": "P2H1-10",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "防御型碎片x20"
+        },
+        {
+          "id": "P2H1-11",
+          "open_day": 7,
+          "tokens": 50,
+          "reward": {
+            "dust_box_1h": 4
+          }
+        },
+        {
+          "id": "P2H1-12",
+          "open_day": 7,
+          "tokens": 0,
+          "misc": "朝圣者碎片x20"
+        }
+      ],
+      "tasks": {
+        "tokens": 6750,
+        "one_time": true,
+        "note": "拆包 EventMissionList Group 10803：39 条一次性挑战任务合计 6750 代币；每日任务 Group 10801 的 120 代币/天由 daily_task 计，不重复入账。"
+      },
+      "shop": {
+        "items": [
+          {
+            "name": "序列号称号券x1",
+            "fixed": true,
+            "cost": 2000,
+            "count": 1,
+            "reward": {}
+          },
+          {
+            "name": "高级招募券x1",
+            "fixed": true,
+            "cost": 400,
+            "count": 10,
+            "reward": {}
+          },
+          {
+            "name": "招募券x1",
+            "fixed": true,
+            "cost": 400,
+            "count": 10,
+            "reward": {}
+          },
+          {
+            "name": "技能手册Ix32",
+            "fixed": true,
+            "cost": 80,
+            "count": 7,
+            "reward": {}
+          },
+          {
+            "name": "爆裂手册Ix16",
+            "fixed": true,
+            "cost": 80,
+            "count": 7,
+            "reward": {}
+          },
+          {
+            "name": "技能手册IIx24",
+            "fixed": true,
+            "cost": 100,
+            "count": 7,
+            "reward": {}
+          },
+          {
+            "name": "爆裂手册IIx12",
+            "fixed": true,
+            "cost": 100,
+            "count": 7,
+            "reward": {}
+          },
+          {
+            "name": "战斗数据辑盒(2h)x3",
+            "fixed": true,
+            "cost": 250,
+            "count": 5,
+            "reward": {
+              "battle_box_2h": 3
+            }
+          },
+          {
+            "name": "芯尘盒(2h)x3",
+            "fixed": true,
+            "cost": 250,
+            "count": 5,
+            "reward": {
+              "dust_box_2h": 3
+            }
+          },
+          {
+            "name": "攻击型碎片x30",
+            "fixed": true,
+            "cost": 60,
+            "count": 5,
+            "reward": {}
+          },
+          {
+            "name": "防御型碎片x30",
+            "fixed": true,
+            "cost": 60,
+            "count": 5,
+            "reward": {}
+          },
+          {
+            "name": "支援型碎片x30",
+            "fixed": true,
+            "cost": 60,
+            "count": 5,
+            "reward": {}
+          },
+          {
+            "name": "极乐净土碎片x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 3,
+            "reward": {}
+          },
+          {
+            "name": "米西利斯碎片x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 3,
+            "reward": {}
+          },
+          {
+            "name": "泰特拉碎片x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 3,
+            "reward": {}
+          },
+          {
+            "name": "朝圣者碎片x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 3,
+            "reward": {}
+          },
+          {
+            "name": "异常碎片x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 3,
+            "reward": {}
+          },
+          {
+            "name": "循环能量x10",
+            "fixed": true,
+            "cost": 50,
+            "count": 10,
+            "reward": {}
+          },
+          {
+            "name": "芯尘x30",
+            "fixed": true,
+            "cost": 300,
+            "count": 50,
+            "reward": {
+              "dust": 30
+            }
+          },
+          {
+            "name": "信用点x2000",
+            "fixed": false,
+            "cost": 10,
+            "count": -1,
+            "reward": {
+              "credit": 2000
+            }
+          }
+        ]
+      },
+      "stage_blocks": [
+        {
+          "id": "P1N",
+          "open_day": 0,
+          "rush": false,
+          "chapters": [
+            "P1N1-1",
+            "P1N1-2",
+            "P1N1-3",
+            "P1N1-4",
+            "P1N1-5",
+            "P1N1-6",
+            "P1N1-7",
+            "P1N1-8",
+            "P1N1-9",
+            "P1N1-10",
+            "P1N1-11",
+            "P1N1-12"
+          ]
+        },
+        {
+          "id": "P2N",
+          "open_day": 0,
+          "rush": false,
+          "chapters": [
+            "P2N1-1",
+            "P2N1-2",
+            "P2N1-3",
+            "P2N1-4",
+            "P2N1-5",
+            "P2N1-6",
+            "P2N1-7",
+            "P2N1-8",
+            "P2N1-9",
+            "P2N1-10",
+            "P2N1-11",
+            "P2N1-12"
+          ]
+        },
+        {
+          "id": "P2H",
+          "open_day": 7,
+          "rush": true,
+          "chapters": [
+            "P2H1-1",
+            "P2H1-2",
+            "P2H1-3",
+            "P2H1-4",
+            "P2H1-5",
+            "P2H1-6",
+            "P2H1-7",
+            "P2H1-8",
+            "P2H1-9",
+            "P2H1-10",
+            "P2H1-11",
+            "P2H1-12"
+          ]
+        }
+      ],
+      "base_income": {
+        "credit": 59860,
+        "battle": 600440,
+        "dust": 91.95
+      },
+      "label": "21天大活动·地图（D）",
+      "daily_task": {
+        "per_day": {
+          "credit_box_1h": 1,
+          "dust_box_1h": 1,
+          "growth_box_1h": 1,
+          "token": 120
+        },
+        "note": "拆包 EventMissionList Group 10801：20/40/60/80/100 点分别发 信用点盒1h×1、芯尘盒1h×1、代币120、档案道具×5、成长套组1h×1。"
+      },
+      "checkin": [
+        {
+          "offset_day": 6,
+          "reward": {
+            "growth_box_8h": 1
+          },
+          "note": "14 日签到第 7 天 · 成长套组 8H×1（Reward 50007）"
+        },
+        {
+          "offset_day": 11,
+          "reward": {
+            "growth_box_12h": 1
+          },
+          "note": "14 日签到第 12 天 · 成长套组 12H×1（Reward 50012）"
+        }
+      ],
+      "_src_note": "拆包锚点 EventStory 10108/10109 / EventManager 40108/40109 / EventField 10030 febg_domeconcert_001 / 商店 9010801 / 签到 83003；挑战 7 关开放日 0/3/6/9/12/15/18 印证 21 天；国际服 2026-04-23 ~ 05-14 同为 21 天。"
+    },
+    "large28": {
+      "event": "大型活动收益模板（28天基准；21天为时长变体）",
+      "type": "large28",
+      "duration": 28,
+      "rush_buy": {
+        "S2H": 70
+      },
+      "stage_target": "S2H1-11",
+      "challenges": [
+        {
+          "id": "1-1",
+          "open_day": 0,
+          "first": {
+            "credit": 19320,
+            "battle": 456292,
+            "dust": 16,
+            "recruit_ticket": 1
+          },
+          "sweep": {
+            "credit": 9660,
+            "battle": 228146,
+            "dust": 8
+          }
+        },
+        {
+          "id": "1-2",
+          "open_day": 3,
+          "first": {
+            "quality_invite": 5,
+            "credit": 58680,
+            "battle": 1634395,
+            "dust": 32
+          },
+          "sweep": {
+            "credit": 29340,
+            "battle": 817197,
+            "dust": 16
+          }
+        },
+        {
+          "id": "1-3",
+          "open_day": 6,
+          "first": {
+            "quality_invite": 5,
+            "credit": 97320,
+            "battle": 3169236,
+            "dust": 48
+          },
+          "sweep": {
+            "credit": 48660,
+            "battle": 1584618,
+            "dust": 24
+          }
+        },
+        {
+          "id": "1-4",
+          "open_day": 9,
+          "first": {
+            "quality_invite": 5,
+            "credit": 180240,
+            "challenger_box": 40
+          },
+          "sweep": {
+            "credit": 90120,
+            "challenger_box": 20
+          }
+        },
+        {
+          "id": "1-5",
+          "open_day": 12,
+          "first": {
+            "quality_invite": 5,
+            "credit": 207960,
+            "challenger_box": 44
+          },
+          "sweep": {
+            "credit": 103980,
+            "challenger_box": 22
+          }
+        },
+        {
+          "id": "1-6",
+          "open_day": 15,
+          "first": {
+            "quality_invite": 5,
+            "credit": 222360,
+            "challenger_box": 46
+          },
+          "sweep": {
+            "credit": 111180,
+            "challenger_box": 23
+          }
+        },
+        {
+          "id": "1-7",
+          "open_day": 18,
+          "first": {
+            "quality_invite": 5,
+            "credit": 243120,
+            "challenger_box": 50
+          },
+          "sweep": {
+            "credit": 121560,
+            "challenger_box": 25
+          }
+        }
+      ],
+      "stages": [
+        {
+          "id": "S1N1-1",
+          "open_day": 0,
+          "tokens": 50,
+          "misc": "极乐净土机x10"
+        },
+        {
+          "id": "S1N1-2",
+          "open_day": 0,
+          "tokens": 90,
+          "reward": {
+            "credit_box_1h": 1
+          }
+        },
+        {
+          "id": "S1N1-3",
+          "open_day": 0,
+          "tokens": 50,
+          "misc": "辅助机x10"
+        },
+        {
+          "id": "S1N1-4",
+          "open_day": 0,
+          "tokens": 90,
+          "reward": {
+            "battle_box_1h": 1
+          }
+        },
+        {
+          "id": "S1N1-5",
+          "open_day": 0,
+          "tokens": 50,
+          "misc": "米西利斯机x10"
+        },
+        {
+          "id": "S1N1-6",
+          "open_day": 0,
+          "tokens": 50,
+          "misc": "火力机x10"
+        },
+        {
+          "id": "S1N1-7",
+          "open_day": 0,
+          "tokens": 90,
+          "reward": {
+            "credit_box_1h": 2
+          }
+        },
+        {
+          "id": "S1N1-8",
+          "open_day": 0,
+          "tokens": 50,
+          "misc": "防御机x10"
+        },
+        {
+          "id": "S1N1-9",
+          "open_day": 0,
+          "tokens": 90,
+          "reward": {
+            "battle_box_1h": 2
+          }
+        },
+        {
+          "id": "S1N1-10",
+          "open_day": 0,
+          "tokens": 50,
+          "misc": "泰特拉机x10"
+        },
+        {
+          "id": "S1N1-11",
+          "open_day": 0,
+          "tokens": 90,
+          "reward": {
+            "dust_box_1h": 2
+          }
+        },
+        {
+          "id": "S1N1-12",
+          "open_day": 0,
+          "tokens": 50,
+          "misc": "朝圣机x10"
+        },
+        {
+          "id": "S2N1-1",
+          "open_day": 7,
+          "tokens": 50,
+          "misc": "反常机x10"
+        },
+        {
+          "id": "S2N1-2",
+          "open_day": 7,
+          "tokens": 90,
+          "reward": {
+            "credit_box_1h": 2
+          }
+        },
+        {
+          "id": "S2N1-3",
+          "open_day": 7,
+          "tokens": 50,
+          "misc": "辅助机x10"
+        },
+        {
+          "id": "S2N1-4",
+          "open_day": 7,
+          "tokens": 90,
+          "reward": {
+            "battle_box_1h": 2
+          }
+        },
+        {
+          "id": "S2N1-5",
+          "open_day": 7,
+          "tokens": 50,
+          "misc": "米西利斯机x10"
+        },
+        {
+          "id": "S2N1-6",
+          "open_day": 7,
+          "tokens": 50,
+          "misc": "反常机x10"
+        },
+        {
+          "id": "S2N1-7",
+          "open_day": 7,
+          "tokens": 100,
+          "reward": {
+            "credit_box_1h": 2
+          }
+        },
+        {
+          "id": "S2N1-8",
+          "open_day": 7,
+          "tokens": 50,
+          "misc": "泰特拉机x10"
+        },
+        {
+          "id": "S2N1-9",
+          "open_day": 7,
+          "tokens": 100,
+          "reward": {
+            "battle_box_1h": 2
+          }
+        },
+        {
+          "id": "S2N1-10",
+          "open_day": 7,
+          "tokens": 50,
+          "misc": "极乐净土机x10"
+        },
+        {
+          "id": "S2N1-11",
+          "open_day": 7,
+          "tokens": 100,
+          "reward": {
+            "dust_box_1h": 2
+          }
+        },
+        {
+          "id": "S2N1-12",
+          "open_day": 7,
+          "tokens": 50,
+          "misc": "反常机x10"
+        },
+        {
+          "id": "S2H1-1",
+          "open_day": 14,
+          "tokens": 50,
+          "misc": "辅助机x10"
+        },
+        {
+          "id": "S2H1-2",
+          "open_day": 14,
+          "tokens": 100,
+          "reward": {
+            "credit_box_1h": 3
+          }
+        },
+        {
+          "id": "S2H1-3",
+          "open_day": 14,
+          "tokens": 50,
+          "misc": "极乐机x10"
+        },
+        {
+          "id": "S2H1-4",
+          "open_day": 14,
+          "tokens": 100,
+          "reward": {
+            "battle_box_1h": 3
+          }
+        },
+        {
+          "id": "S2H1-5",
+          "open_day": 14,
+          "tokens": 50,
+          "misc": "米西机x10"
+        },
+        {
+          "id": "S2H1-6",
+          "open_day": 14,
+          "tokens": 50,
+          "misc": "火力机x10"
+        },
+        {
+          "id": "S2H1-7",
+          "open_day": 14,
+          "tokens": 100,
+          "reward": {
+            "credit_box_1h": 4
+          }
+        },
+        {
+          "id": "S2H1-8",
+          "open_day": 14,
+          "tokens": 50,
+          "misc": "泰特拉机x10"
+        },
+        {
+          "id": "S2H1-9",
+          "open_day": 14,
+          "tokens": 100,
+          "reward": {
+            "battle_box_1h": 4
+          }
+        },
+        {
+          "id": "S2H1-10",
+          "open_day": 14,
+          "tokens": 50,
+          "misc": "防御机x10"
+        },
+        {
+          "id": "S2H1-11",
+          "open_day": 14,
+          "tokens": 100,
+          "reward": {
+            "dust_box_1h": 4
+          }
+        },
+        {
+          "id": "S2H1-12",
+          "open_day": 14,
+          "tokens": 50,
+          "misc": "朝圣机x10"
+        }
+      ],
+      "tasks": {
+        "tokens": 5600,
+        "one_time": true,
+        "note": "官方 EventMissionListTable Group 8603：12/24/36 关各 450/称号/450 = 900；36 关逐关 100×11（S1N）+ 100×12（S2N）+ 200×12（S2H）= 4700 → 合计 5600。旧值 6050 系笔误（模板自身分项和即为 5600）。"
+      },
+      "shop": {
+        "items": [
+          {
+            "name": "狗牌x1",
+            "fixed": true,
+            "cost": 2000,
+            "count": 1,
+            "reward": {}
+          },
+          {
+            "name": "高级招募券x1",
+            "fixed": true,
+            "cost": 400,
+            "count": 10,
+            "reward": {}
+          },
+          {
+            "name": "招募券x1",
+            "fixed": true,
+            "cost": 400,
+            "count": 10,
+            "reward": {}
+          },
+          {
+            "name": "战斗数据辑盒(2h)x3",
+            "fixed": true,
+            "cost": 250,
+            "count": 5,
+            "reward": {
+              "battle_box_2h": 3
+            }
+          },
+          {
+            "name": "芯尘盒(2h)x3",
+            "fixed": true,
+            "cost": 250,
+            "count": 5,
+            "reward": {
+              "dust_box_2h": 3
+            }
+          },
+          {
+            "name": "火力型主机x30",
+            "fixed": true,
+            "cost": 60,
+            "count": 5,
+            "reward": {}
+          },
+          {
+            "name": "防御型主机x30",
+            "fixed": true,
+            "cost": 60,
+            "count": 5,
+            "reward": {}
+          },
+          {
+            "name": "辅助型主机x30",
+            "fixed": true,
+            "cost": 60,
+            "count": 5,
+            "reward": {}
+          },
+          {
+            "name": "极乐净土主机x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 3,
+            "reward": {}
+          },
+          {
+            "name": "米西利斯主机x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 3,
+            "reward": {}
+          },
+          {
+            "name": "泰特拉主机x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 3,
+            "reward": {}
+          },
+          {
+            "name": "朝圣者主机x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 3,
+            "reward": {}
+          },
+          {
+            "name": "反常主机x50",
+            "fixed": true,
+            "cost": 100,
+            "count": 3,
+            "reward": {}
+          },
+          {
+            "name": "信用点x2000",
+            "fixed": false,
+            "cost": 10,
+            "count": -1,
+            "reward": {
+              "credit": 2000
+            }
+          }
+        ]
+      },
+      "stage_blocks": [
+        {
+          "id": "S1N",
+          "open_day": 0,
+          "rush": false,
+          "chapters": [
+            "S1N1-1",
+            "S1N1-2",
+            "S1N1-3",
+            "S1N1-4",
+            "S1N1-5",
+            "S1N1-6",
+            "S1N1-7",
+            "S1N1-8",
+            "S1N1-9",
+            "S1N1-10",
+            "S1N1-11",
+            "S1N1-12"
+          ]
+        },
+        {
+          "id": "S2N",
+          "open_day": 7,
+          "rush": false,
+          "chapters": [
+            "S2N1-1",
+            "S2N1-2",
+            "S2N1-3",
+            "S2N1-4",
+            "S2N1-5",
+            "S2N1-6",
+            "S2N1-7",
+            "S2N1-8",
+            "S2N1-9",
+            "S2N1-10",
+            "S2N1-11",
+            "S2N1-12"
+          ]
+        },
+        {
+          "id": "S2H",
+          "open_day": 14,
+          "rush": true,
+          "chapters": [
+            "S2H1-1",
+            "S2H1-2",
+            "S2H1-3",
+            "S2H1-4",
+            "S2H1-5",
+            "S2H1-6",
+            "S2H1-7",
+            "S2H1-8",
+            "S2H1-9",
+            "S2H1-10",
+            "S2H1-11",
+            "S2H1-12"
+          ]
+        }
+      ],
+      "base_income": {
+        "credit": 59860,
+        "battle": 600440,
+        "dust": 91.95
+      },
+      "checkin": [
+        {
+          "offset_day": 2,
+          "reward": {
+            "ark_box": 5
+          },
+          "note": "活动第3天 · 方舟官方补给物资 I×5"
+        },
+        {
+          "offset_day": 5,
+          "reward": {
+            "growth_box_8h": 1
+          },
+          "note": "活动第6天 · 成长套组：8H"
+        },
+        {
+          "offset_day": 8,
+          "reward": {
+            "ark_box": 10
+          },
+          "note": "活动第9天 · 方舟官方补给物资 I×10"
+        },
+        {
+          "offset_day": 11,
+          "reward": {
+            "growth_box_12h": 1
+          },
+          "note": "活动第12天 · 成长套组：12H"
+        }
+      ],
+      "label": "28天大活动",
+      "daily_task": {
+        "per_day": {
+          "growth_box_1h": 1
+        }
+      },
+      "_checkin_note": "官方 LoginEventTable EventId 10061（ABSOLUTE）：第3天 方舟 I×5、第6天 成长套组8h、第9天 方舟 I×10、第12天 成长套组12h。"
+    },
     "large28map": {
-      "event": "LIE CAUSE RECOIL（28 天大活动 · Map 带地图版，莉可丽丝联动 CE008）",
+      "event": "28 天带地图大活动通用模板：2 部 36 关 + 挑战 7 关 + 每日任务 + 里程碑 + 商店 + 14 日签到 + 活动地图",
       "type": "large28map",
       "duration": 28,
       "rush_buy": {
@@ -2801,2172 +4967,6 @@
       "_daily_note": "本活动每日任务 8 条（副本/装备/获得道具/小游戏/好友/好感度/前哨基地）只给活动点数、无箱类奖励（官方 Group 10201 逐行：奖励栏均为「仅活动点数」），故 daily_task 缺省；点数只用于 20/40/60/80/100 里程碑，已按一次性计入 tasks.tokens/boxes。",
       "_shop_note": "官方 ContentsShop 9010201（23 项）。前 4 项为「免费珠宝 → 彼岸花」（5×2 + 5×2 + 10×3 + 20×1 = 70 张），不走活动代币，故不入店；这 70 张正是 rush_buy.S2H = 70 的来源。其余 19 项按商城展示顺序结算。窗口内代币总产出 15,890、Hard 开放日累计 12,640，而固定项全买需 30,920 → 买不完：引擎在 Hard 开放日一次性结算固定物资，余额在活动结束前兑信用点（店铺 10 币 = 2000 信用点）。",
       "_src_note": "数据源：LIE CAUSE RECOIL_活动收益_zh-CN.xlsx（2026-10-24 用户提供，官方拆包 16 表）。关卡组开放日：S1N 第1天 / S2N 第8天（Part 2 = 活动第 8 天 05:00 开放）/ S2H 第15天（xlsx 未给难度组开放日，沿用 28 天大活动结构 0/7/14，与 ABSOLUTE 一致）。地图 13 件（点唱机 BGM 9 + 隐藏道具 4 = 免费珠宝×400）不涉三资源与箱量，未入表；分卷加成奖励（STORY I/II 各 咖啡×50）依赖编入加成角色，非固定产出，未计入。"
-    },
-    "small14_arcanearchive": {
-      "event": "ARCANE ARCHIVE 秘密档案（14 天）：24 关 + 挑战 5 关 + 每日任务 + 商店",
-      "type": "small14_arcanearchive",
-      "duration": 14,
-      "rush_buy": {
-        "H": 45
-      },
-      "stage_target": "H1-11",
-      "challenges": [
-        {
-          "id": "1-1",
-          "open_day": 0,
-          "first": {
-            "credit": 19320,
-            "battle": 456292,
-            "dust": 16,
-            "recruit_ticket": 1
-          },
-          "sweep": {
-            "credit": 9660,
-            "battle": 228146,
-            "dust": 8
-          }
-        },
-        {
-          "id": "1-2",
-          "open_day": 3,
-          "first": {
-            "credit": 58680,
-            "battle": 1634395,
-            "dust": 32,
-            "quality_invite": 5
-          },
-          "sweep": {
-            "credit": 29340,
-            "battle": 817197,
-            "dust": 16
-          }
-        },
-        {
-          "id": "1-3",
-          "open_day": 6,
-          "first": {
-            "credit": 97320,
-            "battle": 3169236,
-            "dust": 48,
-            "quality_invite": 5
-          },
-          "sweep": {
-            "credit": 48660,
-            "battle": 1584618,
-            "dust": 24
-          }
-        },
-        {
-          "id": "1-4",
-          "open_day": 9,
-          "first": {
-            "credit": 207960,
-            "quality_invite": 5,
-            "challenger_box": 42
-          },
-          "sweep": {
-            "credit": 103980,
-            "challenger_box": 21
-          }
-        },
-        {
-          "id": "1-5",
-          "open_day": 12,
-          "first": {
-            "credit": 232160,
-            "quality_invite": 5,
-            "challenger_box": 50
-          },
-          "sweep": {
-            "credit": 116080,
-            "challenger_box": 25
-          }
-        }
-      ],
-      "stages": [
-        {
-          "id": "N1-1",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "防御型碎片x10"
-        },
-        {
-          "id": "N1-2",
-          "open_day": 0,
-          "tokens": 20,
-          "reward": {
-            "credit_box_1h": 1
-          }
-        },
-        {
-          "id": "N1-3",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "泰特拉碎片x10"
-        },
-        {
-          "id": "N1-4",
-          "open_day": 0,
-          "tokens": 20,
-          "reward": {
-            "battle_box_1h": 1
-          }
-        },
-        {
-          "id": "N1-5",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "攻击型碎片x10"
-        },
-        {
-          "id": "N1-6",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "米西利斯碎片x10"
-        },
-        {
-          "id": "N1-7",
-          "open_day": 0,
-          "tokens": 20,
-          "reward": {
-            "credit_box_1h": 2
-          }
-        },
-        {
-          "id": "N1-8",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "支援型碎片x10"
-        },
-        {
-          "id": "N1-9",
-          "open_day": 0,
-          "tokens": 30,
-          "reward": {
-            "battle_box_1h": 2
-          }
-        },
-        {
-          "id": "N1-10",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "极乐净土碎片x10"
-        },
-        {
-          "id": "N1-11",
-          "open_day": 0,
-          "tokens": 30,
-          "reward": {
-            "dust_box_1h": 2
-          }
-        },
-        {
-          "id": "N1-12",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "朝圣者碎片x10"
-        },
-        {
-          "id": "H1-1",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "防御型碎片x20"
-        },
-        {
-          "id": "H1-2",
-          "open_day": 7,
-          "tokens": 40,
-          "reward": {
-            "credit_box_1h": 3
-          }
-        },
-        {
-          "id": "H1-3",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "泰特拉碎片x20"
-        },
-        {
-          "id": "H1-4",
-          "open_day": 7,
-          "tokens": 40,
-          "reward": {
-            "battle_box_1h": 3
-          }
-        },
-        {
-          "id": "H1-5",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "攻击型碎片x20"
-        },
-        {
-          "id": "H1-6",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "米西利斯碎片x20"
-        },
-        {
-          "id": "H1-7",
-          "open_day": 7,
-          "tokens": 40,
-          "reward": {
-            "credit_box_1h": 4
-          }
-        },
-        {
-          "id": "H1-8",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "支援型碎片x20"
-        },
-        {
-          "id": "H1-9",
-          "open_day": 7,
-          "tokens": 50,
-          "reward": {
-            "battle_box_1h": 4
-          }
-        },
-        {
-          "id": "H1-10",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "极乐净土碎片x20"
-        },
-        {
-          "id": "H1-11",
-          "open_day": 7,
-          "tokens": 50,
-          "reward": {
-            "dust_box_1h": 4
-          }
-        },
-        {
-          "id": "H1-12",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "朝圣者碎片x20"
-        }
-      ],
-      "tasks": {
-        "tokens": 8300,
-        "one_time": true,
-        "note": "拆包 EventMissionList Group 7703：26 条一次性挑战任务合计 8300 代币；未见独立每日任务组。"
-      },
-      "shop": {
-        "items": [
-          {
-            "name": "狗牌x1",
-            "fixed": true,
-            "cost": 2000,
-            "count": 1,
-            "reward": {}
-          },
-          {
-            "name": "高级招募券x1",
-            "fixed": true,
-            "cost": 400,
-            "count": 10,
-            "reward": {}
-          },
-          {
-            "name": "招募券x1",
-            "fixed": true,
-            "cost": 400,
-            "count": 10,
-            "reward": {}
-          },
-          {
-            "name": "技能手册Ix32",
-            "fixed": true,
-            "cost": 80,
-            "count": 5,
-            "reward": {}
-          },
-          {
-            "name": "爆裂手册Ix16",
-            "fixed": true,
-            "cost": 80,
-            "count": 5,
-            "reward": {}
-          },
-          {
-            "name": "技能手册IIx24",
-            "fixed": true,
-            "cost": 100,
-            "count": 5,
-            "reward": {}
-          },
-          {
-            "name": "爆裂手册IIx12",
-            "fixed": true,
-            "cost": 100,
-            "count": 5,
-            "reward": {}
-          },
-          {
-            "name": "战斗数据辑盒(2h)x3",
-            "fixed": true,
-            "cost": 250,
-            "count": 4,
-            "reward": {
-              "battle_box_2h": 3
-            }
-          },
-          {
-            "name": "芯尘盒(2h)x3",
-            "fixed": true,
-            "cost": 250,
-            "count": 4,
-            "reward": {
-              "dust_box_2h": 3
-            }
-          },
-          {
-            "name": "攻击型碎片x30",
-            "fixed": true,
-            "cost": 60,
-            "count": 2,
-            "reward": {}
-          },
-          {
-            "name": "防御型碎片x30",
-            "fixed": true,
-            "cost": 60,
-            "count": 2,
-            "reward": {}
-          },
-          {
-            "name": "支援型碎片x30",
-            "fixed": true,
-            "cost": 60,
-            "count": 2,
-            "reward": {}
-          },
-          {
-            "name": "极乐净土碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 1,
-            "reward": {}
-          },
-          {
-            "name": "米西利斯碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 1,
-            "reward": {}
-          },
-          {
-            "name": "泰特拉碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 1,
-            "reward": {}
-          },
-          {
-            "name": "朝圣者碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 1,
-            "reward": {}
-          },
-          {
-            "name": "异常碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 1,
-            "reward": {}
-          },
-          {
-            "name": "循环能量x10",
-            "fixed": true,
-            "cost": 50,
-            "count": 10,
-            "reward": {}
-          },
-          {
-            "name": "芯尘x30",
-            "fixed": true,
-            "cost": 300,
-            "count": 50,
-            "reward": {
-              "dust": 30
-            }
-          },
-          {
-            "name": "信用点x2000",
-            "fixed": false,
-            "cost": 10,
-            "count": -1,
-            "reward": {
-              "credit": 2000
-            }
-          }
-        ]
-      },
-      "stage_blocks": [
-        {
-          "id": "N",
-          "open_day": 0,
-          "rush": false,
-          "chapters": [
-            "N1-1",
-            "N1-2",
-            "N1-3",
-            "N1-4",
-            "N1-5",
-            "N1-6",
-            "N1-7",
-            "N1-8",
-            "N1-9",
-            "N1-10",
-            "N1-11",
-            "N1-12"
-          ]
-        },
-        {
-          "id": "H",
-          "open_day": 7,
-          "rush": true,
-          "chapters": [
-            "H1-1",
-            "H1-2",
-            "H1-3",
-            "H1-4",
-            "H1-5",
-            "H1-6",
-            "H1-7",
-            "H1-8",
-            "H1-9",
-            "H1-10",
-            "H1-11",
-            "H1-12"
-          ]
-        }
-      ],
-      "base_income": {
-        "credit": 59860,
-        "battle": 600440,
-        "dust": 91.95
-      },
-      "label": "14天小活动·秘密档案",
-      "daily_task": {
-        "per_day": {
-          "growth_box_1h": 1
-        }
-      },
-      "checkin": [
-        {
-          "offset_day": 1,
-          "reward": {
-            "ark_box": 12
-          },
-          "note": "活动第2天 · 方舟官方补给物资 I×12"
-        },
-        {
-          "offset_day": 4,
-          "reward": {
-            "credit_box_12h": 1,
-            "battle_box_12h": 1,
-            "dust_box_12h": 1
-          },
-          "note": "活动第5天 · 信用点盒/战斗数据辑盒/芯尘盒（12小时收益）各1"
-        },
-        {
-          "offset_day": 5,
-          "reward": {
-            "ark_box": 12
-          },
-          "note": "活动第6天 · 方舟官方补给物资 I×12"
-        }
-      ],
-      "_src_note": "拆包锚点 EventStory 10077 / EventManager 40077 / 商店 9007701；拆包无独立每日任务/签到，daily_task 与 checkin 沿用 small14 同类口径。"
-    },
-    "small14_sineditor": {
-      "event": "SIN EDITOR 罪孽编者（14 天）：24 关 + 挑战 5 关 + 每日任务 + 商店",
-      "type": "small14_sineditor",
-      "duration": 14,
-      "rush_buy": {
-        "H": 45
-      },
-      "stage_target": "H1-11",
-      "challenges": [
-        {
-          "id": "1-1",
-          "open_day": 0,
-          "first": {
-            "credit": 19320,
-            "battle": 456292,
-            "dust": 16,
-            "recruit_ticket": 1
-          },
-          "sweep": {
-            "credit": 9660,
-            "battle": 228146,
-            "dust": 8
-          }
-        },
-        {
-          "id": "1-2",
-          "open_day": 3,
-          "first": {
-            "credit": 58680,
-            "battle": 1634395,
-            "dust": 32
-          },
-          "sweep": {
-            "credit": 29340,
-            "battle": 817197,
-            "dust": 16
-          }
-        },
-        {
-          "id": "1-3",
-          "open_day": 6,
-          "first": {
-            "credit": 97320,
-            "battle": 3169236,
-            "dust": 48
-          },
-          "sweep": {
-            "credit": 48660,
-            "battle": 1584618,
-            "dust": 24
-          }
-        },
-        {
-          "id": "1-4",
-          "open_day": 9,
-          "first": {
-            "credit": 207960,
-            "challenger_box": 42
-          },
-          "sweep": {
-            "credit": 103980,
-            "challenger_box": 21
-          }
-        },
-        {
-          "id": "1-5",
-          "open_day": 12,
-          "first": {
-            "credit": 232160,
-            "challenger_box": 50
-          },
-          "sweep": {
-            "credit": 116080,
-            "challenger_box": 25
-          }
-        }
-      ],
-      "stages": [
-        {
-          "id": "N1-1",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "防御型碎片x10"
-        },
-        {
-          "id": "N1-2",
-          "open_day": 0,
-          "tokens": 20,
-          "reward": {
-            "credit_box_1h": 1
-          }
-        },
-        {
-          "id": "N1-3",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "泰特拉碎片x10"
-        },
-        {
-          "id": "N1-4",
-          "open_day": 0,
-          "tokens": 20,
-          "reward": {
-            "battle_box_1h": 1
-          }
-        },
-        {
-          "id": "N1-5",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "攻击型碎片x10"
-        },
-        {
-          "id": "N1-6",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "米西利斯碎片x10"
-        },
-        {
-          "id": "N1-7",
-          "open_day": 0,
-          "tokens": 20,
-          "reward": {
-            "credit_box_1h": 2
-          }
-        },
-        {
-          "id": "N1-8",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "支援型碎片x10"
-        },
-        {
-          "id": "N1-9",
-          "open_day": 0,
-          "tokens": 30,
-          "reward": {
-            "battle_box_1h": 2
-          }
-        },
-        {
-          "id": "N1-10",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "极乐净土碎片x10"
-        },
-        {
-          "id": "N1-11",
-          "open_day": 0,
-          "tokens": 30,
-          "reward": {
-            "dust_box_1h": 2
-          }
-        },
-        {
-          "id": "N1-12",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "朝圣者碎片x10"
-        },
-        {
-          "id": "H1-1",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "防御型碎片x20"
-        },
-        {
-          "id": "H1-2",
-          "open_day": 7,
-          "tokens": 40,
-          "reward": {
-            "credit_box_1h": 3
-          }
-        },
-        {
-          "id": "H1-3",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "泰特拉碎片x20"
-        },
-        {
-          "id": "H1-4",
-          "open_day": 7,
-          "tokens": 40,
-          "reward": {
-            "battle_box_1h": 3
-          }
-        },
-        {
-          "id": "H1-5",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "攻击型碎片x20"
-        },
-        {
-          "id": "H1-6",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "米西利斯碎片x20"
-        },
-        {
-          "id": "H1-7",
-          "open_day": 7,
-          "tokens": 40,
-          "reward": {
-            "credit_box_1h": 4
-          }
-        },
-        {
-          "id": "H1-8",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "支援型碎片x20"
-        },
-        {
-          "id": "H1-9",
-          "open_day": 7,
-          "tokens": 50,
-          "reward": {
-            "battle_box_1h": 4
-          }
-        },
-        {
-          "id": "H1-10",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "极乐净土碎片x20"
-        },
-        {
-          "id": "H1-11",
-          "open_day": 7,
-          "tokens": 50,
-          "reward": {
-            "dust_box_1h": 4
-          }
-        },
-        {
-          "id": "H1-12",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "朝圣者碎片x20"
-        }
-      ],
-      "tasks": {
-        "tokens": 8300,
-        "one_time": true,
-        "note": "拆包 EventMissionList Group 10003：26 条一次性挑战任务合计 8300 代币；未见独立每日任务组。"
-      },
-      "shop": {
-        "items": [
-          {
-            "name": "狗牌x1",
-            "fixed": true,
-            "cost": 2000,
-            "count": 1,
-            "reward": {}
-          },
-          {
-            "name": "高级招募券x1",
-            "fixed": true,
-            "cost": 400,
-            "count": 10,
-            "reward": {}
-          },
-          {
-            "name": "招募券x1",
-            "fixed": true,
-            "cost": 400,
-            "count": 10,
-            "reward": {}
-          },
-          {
-            "name": "技能手册Ix32",
-            "fixed": true,
-            "cost": 80,
-            "count": 5,
-            "reward": {}
-          },
-          {
-            "name": "爆裂手册Ix16",
-            "fixed": true,
-            "cost": 80,
-            "count": 5,
-            "reward": {}
-          },
-          {
-            "name": "技能手册IIx24",
-            "fixed": true,
-            "cost": 100,
-            "count": 5,
-            "reward": {}
-          },
-          {
-            "name": "爆裂手册IIx12",
-            "fixed": true,
-            "cost": 100,
-            "count": 5,
-            "reward": {}
-          },
-          {
-            "name": "战斗数据辑盒(2h)x3",
-            "fixed": true,
-            "cost": 250,
-            "count": 4,
-            "reward": {
-              "battle_box_2h": 3
-            }
-          },
-          {
-            "name": "芯尘盒(2h)x3",
-            "fixed": true,
-            "cost": 250,
-            "count": 4,
-            "reward": {
-              "dust_box_2h": 3
-            }
-          },
-          {
-            "name": "攻击型碎片x30",
-            "fixed": true,
-            "cost": 60,
-            "count": 2,
-            "reward": {}
-          },
-          {
-            "name": "防御型碎片x30",
-            "fixed": true,
-            "cost": 60,
-            "count": 2,
-            "reward": {}
-          },
-          {
-            "name": "支援型碎片x30",
-            "fixed": true,
-            "cost": 60,
-            "count": 2,
-            "reward": {}
-          },
-          {
-            "name": "极乐净土碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 1,
-            "reward": {}
-          },
-          {
-            "name": "米西利斯碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 1,
-            "reward": {}
-          },
-          {
-            "name": "泰特拉碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 1,
-            "reward": {}
-          },
-          {
-            "name": "朝圣者碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 1,
-            "reward": {}
-          },
-          {
-            "name": "异常碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 1,
-            "reward": {}
-          },
-          {
-            "name": "循环能量x10",
-            "fixed": true,
-            "cost": 50,
-            "count": 10,
-            "reward": {}
-          },
-          {
-            "name": "芯尘x30",
-            "fixed": true,
-            "cost": 300,
-            "count": 50,
-            "reward": {
-              "dust": 30
-            }
-          },
-          {
-            "name": "信用点x2000",
-            "fixed": false,
-            "cost": 10,
-            "count": -1,
-            "reward": {
-              "credit": 2000
-            }
-          }
-        ]
-      },
-      "stage_blocks": [
-        {
-          "id": "N",
-          "open_day": 0,
-          "rush": false,
-          "chapters": [
-            "N1-1",
-            "N1-2",
-            "N1-3",
-            "N1-4",
-            "N1-5",
-            "N1-6",
-            "N1-7",
-            "N1-8",
-            "N1-9",
-            "N1-10",
-            "N1-11",
-            "N1-12"
-          ]
-        },
-        {
-          "id": "H",
-          "open_day": 7,
-          "rush": true,
-          "chapters": [
-            "H1-1",
-            "H1-2",
-            "H1-3",
-            "H1-4",
-            "H1-5",
-            "H1-6",
-            "H1-7",
-            "H1-8",
-            "H1-9",
-            "H1-10",
-            "H1-11",
-            "H1-12"
-          ]
-        }
-      ],
-      "base_income": {
-        "credit": 59860,
-        "battle": 600440,
-        "dust": 91.95
-      },
-      "label": "14天小活动·罪孽编者",
-      "daily_task": {
-        "per_day": {
-          "growth_box_1h": 1
-        }
-      },
-      "checkin": [
-        {
-          "offset_day": 1,
-          "reward": {
-            "ark_box": 12
-          },
-          "note": "活动第2天 · 方舟官方补给物资 I×12"
-        },
-        {
-          "offset_day": 4,
-          "reward": {
-            "credit_box_12h": 1,
-            "battle_box_12h": 1,
-            "dust_box_12h": 1
-          },
-          "note": "活动第5天 · 信用点盒/战斗数据辑盒/芯尘盒（12小时收益）各1"
-        },
-        {
-          "offset_day": 5,
-          "reward": {
-            "ark_box": 12
-          },
-          "note": "活动第6天 · 方舟官方补给物资 I×12"
-        }
-      ],
-      "_src_note": "拆包锚点 EventStory 10100 / EventManager 40100 / 商店 9010001；拆包无独立每日任务/签到，daily_task 与 checkin 沿用 small14 同类口径。"
-    },
-    "large21_arkguardian": {
-      "event": "ARK GUARDIAN 方舟守护者（21 天，STORY I/II 两段）：36 关 + 挑战 7 关 + 每日任务 + 商店",
-      "type": "large21_arkguardian",
-      "duration": 21,
-      "rush_buy": {
-        "P2H": 70
-      },
-      "stage_target": "P2H1-11",
-      "challenges": [
-        {
-          "id": "1-1",
-          "open_day": 0,
-          "first": {
-            "credit": 19320,
-            "battle": 456292,
-            "dust": 16,
-            "recruit_ticket": 1
-          },
-          "sweep": {
-            "credit": 9660,
-            "battle": 228146,
-            "dust": 8
-          }
-        },
-        {
-          "id": "1-2",
-          "open_day": 3,
-          "first": {
-            "credit": 58680,
-            "battle": 1634395,
-            "dust": 32
-          },
-          "sweep": {
-            "credit": 29340,
-            "battle": 817197,
-            "dust": 16
-          }
-        },
-        {
-          "id": "1-3",
-          "open_day": 6,
-          "first": {
-            "credit": 97320,
-            "battle": 3169236,
-            "dust": 48
-          },
-          "sweep": {
-            "credit": 48660,
-            "battle": 1584618,
-            "dust": 24
-          }
-        },
-        {
-          "id": "1-4",
-          "open_day": 9,
-          "first": {
-            "credit": 180240,
-            "challenger_box": 40
-          },
-          "sweep": {
-            "credit": 90120,
-            "challenger_box": 20
-          }
-        },
-        {
-          "id": "1-5",
-          "open_day": 12,
-          "first": {
-            "credit": 207960,
-            "challenger_box": 44
-          },
-          "sweep": {
-            "credit": 103980,
-            "challenger_box": 22
-          }
-        },
-        {
-          "id": "1-6",
-          "open_day": 15,
-          "first": {
-            "credit": 222360,
-            "challenger_box": 46
-          },
-          "sweep": {
-            "credit": 111180,
-            "challenger_box": 23
-          }
-        },
-        {
-          "id": "1-7",
-          "open_day": 18,
-          "first": {
-            "credit": 243120,
-            "challenger_box": 50
-          },
-          "sweep": {
-            "credit": 121560,
-            "challenger_box": 25
-          }
-        }
-      ],
-      "stages": [
-        {
-          "id": "P1N1-1",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "极乐净土碎片x10"
-        },
-        {
-          "id": "P1N1-2",
-          "open_day": 0,
-          "tokens": 40,
-          "reward": {
-            "credit_box_1h": 1
-          }
-        },
-        {
-          "id": "P1N1-3",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "支援型碎片x10"
-        },
-        {
-          "id": "P1N1-4",
-          "open_day": 0,
-          "tokens": 40,
-          "reward": {
-            "battle_box_1h": 1
-          }
-        },
-        {
-          "id": "P1N1-5",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "米西利斯碎片x10"
-        },
-        {
-          "id": "P1N1-6",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "攻击型碎片x10"
-        },
-        {
-          "id": "P1N1-7",
-          "open_day": 0,
-          "tokens": 40,
-          "reward": {
-            "credit_box_1h": 2
-          }
-        },
-        {
-          "id": "P1N1-8",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "泰特拉碎片x10"
-        },
-        {
-          "id": "P1N1-9",
-          "open_day": 0,
-          "tokens": 40,
-          "reward": {
-            "battle_box_1h": 2
-          }
-        },
-        {
-          "id": "P1N1-10",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "防御型碎片x10"
-        },
-        {
-          "id": "P1N1-11",
-          "open_day": 0,
-          "tokens": 40,
-          "reward": {
-            "dust_box_1h": 2
-          }
-        },
-        {
-          "id": "P1N1-12",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "朝圣者碎片x10"
-        },
-        {
-          "id": "P2N1-1",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "异常碎片x10"
-        },
-        {
-          "id": "P2N1-2",
-          "open_day": 7,
-          "tokens": 40,
-          "reward": {
-            "credit_box_1h": 2
-          }
-        },
-        {
-          "id": "P2N1-3",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "支援型碎片x10"
-        },
-        {
-          "id": "P2N1-4",
-          "open_day": 7,
-          "tokens": 40,
-          "reward": {
-            "battle_box_1h": 2
-          }
-        },
-        {
-          "id": "P2N1-5",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "米西利斯碎片x10"
-        },
-        {
-          "id": "P2N1-6",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "异常碎片x10"
-        },
-        {
-          "id": "P2N1-7",
-          "open_day": 7,
-          "tokens": 50,
-          "reward": {
-            "credit_box_1h": 2
-          }
-        },
-        {
-          "id": "P2N1-8",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "泰特拉碎片x10"
-        },
-        {
-          "id": "P2N1-9",
-          "open_day": 7,
-          "tokens": 50,
-          "reward": {
-            "battle_box_1h": 2
-          }
-        },
-        {
-          "id": "P2N1-10",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "极乐净土碎片x10"
-        },
-        {
-          "id": "P2N1-11",
-          "open_day": 7,
-          "tokens": 50,
-          "reward": {
-            "dust_box_1h": 2
-          }
-        },
-        {
-          "id": "P2N1-12",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "异常碎片x10"
-        },
-        {
-          "id": "P2H1-1",
-          "open_day": 14,
-          "tokens": 0,
-          "misc": "支援型碎片x10"
-        },
-        {
-          "id": "P2H1-2",
-          "open_day": 14,
-          "tokens": 50,
-          "reward": {
-            "credit_box_1h": 3
-          }
-        },
-        {
-          "id": "P2H1-3",
-          "open_day": 14,
-          "tokens": 0,
-          "misc": "极乐净土碎片x20"
-        },
-        {
-          "id": "P2H1-4",
-          "open_day": 14,
-          "tokens": 50,
-          "reward": {
-            "battle_box_1h": 3
-          }
-        },
-        {
-          "id": "P2H1-5",
-          "open_day": 14,
-          "tokens": 0,
-          "misc": "米西利斯碎片x20"
-        },
-        {
-          "id": "P2H1-6",
-          "open_day": 14,
-          "tokens": 0,
-          "misc": "攻击型碎片x20"
-        },
-        {
-          "id": "P2H1-7",
-          "open_day": 14,
-          "tokens": 50,
-          "reward": {
-            "credit_box_1h": 4
-          }
-        },
-        {
-          "id": "P2H1-8",
-          "open_day": 14,
-          "tokens": 0,
-          "misc": "泰特拉碎片x20"
-        },
-        {
-          "id": "P2H1-9",
-          "open_day": 14,
-          "tokens": 50,
-          "reward": {
-            "battle_box_1h": 4
-          }
-        },
-        {
-          "id": "P2H1-10",
-          "open_day": 14,
-          "tokens": 0,
-          "misc": "防御型碎片x20"
-        },
-        {
-          "id": "P2H1-11",
-          "open_day": 14,
-          "tokens": 50,
-          "reward": {
-            "dust_box_1h": 4
-          }
-        },
-        {
-          "id": "P2H1-12",
-          "open_day": 14,
-          "tokens": 0,
-          "misc": "朝圣者碎片x20"
-        }
-      ],
-      "tasks": {
-        "tokens": 13100,
-        "one_time": true,
-        "note": "拆包 EventMissionList Group 9803：39 条一次性挑战任务合计 13100 代币；无地图隐藏道具。"
-      },
-      "shop": {
-        "items": [
-          {
-            "name": "狗牌x1",
-            "fixed": true,
-            "cost": 2000,
-            "count": 1,
-            "reward": {}
-          },
-          {
-            "name": "高级招募券x1",
-            "fixed": true,
-            "cost": 400,
-            "count": 15,
-            "reward": {}
-          },
-          {
-            "name": "招募券x1",
-            "fixed": true,
-            "cost": 400,
-            "count": 15,
-            "reward": {}
-          },
-          {
-            "name": "技能手册Ix32",
-            "fixed": true,
-            "cost": 80,
-            "count": 7,
-            "reward": {}
-          },
-          {
-            "name": "爆裂手册Ix16",
-            "fixed": true,
-            "cost": 80,
-            "count": 7,
-            "reward": {}
-          },
-          {
-            "name": "技能手册IIx24",
-            "fixed": true,
-            "cost": 100,
-            "count": 7,
-            "reward": {}
-          },
-          {
-            "name": "爆裂手册IIx12",
-            "fixed": true,
-            "cost": 100,
-            "count": 7,
-            "reward": {}
-          },
-          {
-            "name": "战斗数据辑盒(2h)x3",
-            "fixed": true,
-            "cost": 250,
-            "count": 5,
-            "reward": {
-              "battle_box_2h": 3
-            }
-          },
-          {
-            "name": "芯尘盒(2h)x3",
-            "fixed": true,
-            "cost": 250,
-            "count": 5,
-            "reward": {
-              "dust_box_2h": 3
-            }
-          },
-          {
-            "name": "攻击型碎片x30",
-            "fixed": true,
-            "cost": 60,
-            "count": 5,
-            "reward": {}
-          },
-          {
-            "name": "防御型碎片x30",
-            "fixed": true,
-            "cost": 60,
-            "count": 5,
-            "reward": {}
-          },
-          {
-            "name": "支援型碎片x30",
-            "fixed": true,
-            "cost": 60,
-            "count": 5,
-            "reward": {}
-          },
-          {
-            "name": "极乐净土碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 3,
-            "reward": {}
-          },
-          {
-            "name": "米西利斯碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 3,
-            "reward": {}
-          },
-          {
-            "name": "泰特拉碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 3,
-            "reward": {}
-          },
-          {
-            "name": "朝圣者碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 3,
-            "reward": {}
-          },
-          {
-            "name": "异常碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 3,
-            "reward": {}
-          },
-          {
-            "name": "循环能量x10",
-            "fixed": true,
-            "cost": 50,
-            "count": 10,
-            "reward": {}
-          },
-          {
-            "name": "芯尘x30",
-            "fixed": true,
-            "cost": 300,
-            "count": 50,
-            "reward": {
-              "dust": 30
-            }
-          },
-          {
-            "name": "信用点x2000",
-            "fixed": false,
-            "cost": 10,
-            "count": -1,
-            "reward": {
-              "credit": 2000
-            }
-          }
-        ]
-      },
-      "stage_blocks": [
-        {
-          "id": "P1N",
-          "open_day": 0,
-          "rush": false,
-          "chapters": [
-            "P1N1-1",
-            "P1N1-2",
-            "P1N1-3",
-            "P1N1-4",
-            "P1N1-5",
-            "P1N1-6",
-            "P1N1-7",
-            "P1N1-8",
-            "P1N1-9",
-            "P1N1-10",
-            "P1N1-11",
-            "P1N1-12"
-          ]
-        },
-        {
-          "id": "P2N",
-          "open_day": 7,
-          "rush": false,
-          "chapters": [
-            "P2N1-1",
-            "P2N1-2",
-            "P2N1-3",
-            "P2N1-4",
-            "P2N1-5",
-            "P2N1-6",
-            "P2N1-7",
-            "P2N1-8",
-            "P2N1-9",
-            "P2N1-10",
-            "P2N1-11",
-            "P2N1-12"
-          ]
-        },
-        {
-          "id": "P2H",
-          "open_day": 14,
-          "rush": true,
-          "chapters": [
-            "P2H1-1",
-            "P2H1-2",
-            "P2H1-3",
-            "P2H1-4",
-            "P2H1-5",
-            "P2H1-6",
-            "P2H1-7",
-            "P2H1-8",
-            "P2H1-9",
-            "P2H1-10",
-            "P2H1-11",
-            "P2H1-12"
-          ]
-        }
-      ],
-      "base_income": {
-        "credit": 59860,
-        "battle": 600440,
-        "dust": 91.95
-      },
-      "label": "21天大活动·方舟守护者",
-      "daily_task": {
-        "per_day": {
-          "credit_box_1h": 1,
-          "dust_box_1h": 1,
-          "growth_box_1h": 1,
-          "ark_box": 1,
-          "token": 120
-        }
-      },
-      "checkin": [
-        {
-          "offset_day": 3,
-          "reward": {
-            "ark_box": 10
-          }
-        },
-        {
-          "offset_day": 6,
-          "reward": {
-            "growth_box_8h": 1
-          }
-        },
-        {
-          "offset_day": 7,
-          "reward": {
-            "ark_box": 15
-          }
-        },
-        {
-          "offset_day": 11,
-          "reward": {
-            "growth_box_12h": 1
-          }
-        }
-      ],
-      "_src_note": "拆包锚点 EventStory 10098 / EventManager 40098 / 商店 9009801，官方 2026-12-30 04:00 ~ 2027-01-20 03:59；拆包无独立每日任务/签到，daily_task 与 checkin 沿用 large21 同类口径。"
-    },
-    "large21_staranis": {
-      "event": "STAR ANIS（21 天带地图 · 3.5 周年）：2 部 36 关 + 挑战 7 关 + 每日任务 + 14 日签到 + 商店 + 活动地图",
-      "type": "large21_staranis",
-      "duration": 21,
-      "rush_buy": {
-        "P2H": 70
-      },
-      "stage_target": "P2H1-11",
-      "challenges": [
-        {
-          "id": "1-1",
-          "open_day": 0,
-          "first": {
-            "credit": 19320,
-            "battle": 456292,
-            "dust": 16,
-            "recruit_ticket": 1
-          },
-          "sweep": {
-            "credit": 9660,
-            "battle": 228146,
-            "dust": 8
-          }
-        },
-        {
-          "id": "1-2",
-          "open_day": 3,
-          "first": {
-            "credit": 58680,
-            "battle": 1634395,
-            "dust": 32
-          },
-          "sweep": {
-            "credit": 29340,
-            "battle": 817197,
-            "dust": 16
-          }
-        },
-        {
-          "id": "1-3",
-          "open_day": 6,
-          "first": {
-            "credit": 97320,
-            "battle": 3169236,
-            "dust": 48
-          },
-          "sweep": {
-            "credit": 48660,
-            "battle": 1584618,
-            "dust": 24
-          }
-        },
-        {
-          "id": "1-4",
-          "open_day": 9,
-          "first": {
-            "credit": 180240,
-            "challenger_box": 40
-          },
-          "sweep": {
-            "credit": 90120,
-            "challenger_box": 20
-          }
-        },
-        {
-          "id": "1-5",
-          "open_day": 12,
-          "first": {
-            "credit": 207960,
-            "challenger_box": 44
-          },
-          "sweep": {
-            "credit": 103980,
-            "challenger_box": 22
-          }
-        },
-        {
-          "id": "1-6",
-          "open_day": 15,
-          "first": {
-            "credit": 222360,
-            "challenger_box": 46
-          },
-          "sweep": {
-            "credit": 111180,
-            "challenger_box": 23
-          }
-        },
-        {
-          "id": "1-7",
-          "open_day": 18,
-          "first": {
-            "credit": 243120,
-            "challenger_box": 50
-          },
-          "sweep": {
-            "credit": 121560,
-            "challenger_box": 25
-          }
-        }
-      ],
-      "stages": [
-        {
-          "id": "P1N1-1",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "极乐净土碎片x10"
-        },
-        {
-          "id": "P1N1-2",
-          "open_day": 0,
-          "tokens": 40,
-          "reward": {
-            "credit_box_1h": 1
-          }
-        },
-        {
-          "id": "P1N1-3",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "支援型碎片x10"
-        },
-        {
-          "id": "P1N1-4",
-          "open_day": 0,
-          "tokens": 40,
-          "reward": {
-            "battle_box_1h": 1
-          }
-        },
-        {
-          "id": "P1N1-5",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "米西利斯碎片x10"
-        },
-        {
-          "id": "P1N1-6",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "攻击型碎片x10"
-        },
-        {
-          "id": "P1N1-7",
-          "open_day": 0,
-          "tokens": 40,
-          "reward": {
-            "credit_box_1h": 2
-          }
-        },
-        {
-          "id": "P1N1-8",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "泰特拉碎片x10"
-        },
-        {
-          "id": "P1N1-9",
-          "open_day": 0,
-          "tokens": 40,
-          "reward": {
-            "battle_box_1h": 2
-          }
-        },
-        {
-          "id": "P1N1-10",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "防御型碎片x10"
-        },
-        {
-          "id": "P1N1-11",
-          "open_day": 0,
-          "tokens": 40,
-          "reward": {
-            "dust_box_1h": 2
-          }
-        },
-        {
-          "id": "P1N1-12",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "朝圣者碎片x10"
-        },
-        {
-          "id": "P2N1-1",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "异常碎片x10"
-        },
-        {
-          "id": "P2N1-2",
-          "open_day": 0,
-          "tokens": 40,
-          "reward": {
-            "credit_box_1h": 2
-          }
-        },
-        {
-          "id": "P2N1-3",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "支援型碎片x10"
-        },
-        {
-          "id": "P2N1-4",
-          "open_day": 0,
-          "tokens": 40,
-          "reward": {
-            "battle_box_1h": 2
-          }
-        },
-        {
-          "id": "P2N1-5",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "米西利斯碎片x10"
-        },
-        {
-          "id": "P2N1-6",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "异常碎片x10"
-        },
-        {
-          "id": "P2N1-7",
-          "open_day": 0,
-          "tokens": 50,
-          "reward": {
-            "credit_box_1h": 2
-          }
-        },
-        {
-          "id": "P2N1-8",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "泰特拉碎片x10"
-        },
-        {
-          "id": "P2N1-9",
-          "open_day": 0,
-          "tokens": 50,
-          "reward": {
-            "battle_box_1h": 2
-          }
-        },
-        {
-          "id": "P2N1-10",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "极乐净土碎片x10"
-        },
-        {
-          "id": "P2N1-11",
-          "open_day": 0,
-          "tokens": 50,
-          "reward": {
-            "dust_box_1h": 2
-          }
-        },
-        {
-          "id": "P2N1-12",
-          "open_day": 0,
-          "tokens": 0,
-          "misc": "异常碎片x10"
-        },
-        {
-          "id": "P2H1-1",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "支援型碎片x10"
-        },
-        {
-          "id": "P2H1-2",
-          "open_day": 7,
-          "tokens": 50,
-          "reward": {
-            "credit_box_1h": 3
-          }
-        },
-        {
-          "id": "P2H1-3",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "极乐净土碎片x20"
-        },
-        {
-          "id": "P2H1-4",
-          "open_day": 7,
-          "tokens": 50,
-          "reward": {
-            "battle_box_1h": 3
-          }
-        },
-        {
-          "id": "P2H1-5",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "米西利斯碎片x20"
-        },
-        {
-          "id": "P2H1-6",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "攻击型碎片x20"
-        },
-        {
-          "id": "P2H1-7",
-          "open_day": 7,
-          "tokens": 50,
-          "reward": {
-            "credit_box_1h": 4
-          }
-        },
-        {
-          "id": "P2H1-8",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "泰特拉碎片x20"
-        },
-        {
-          "id": "P2H1-9",
-          "open_day": 7,
-          "tokens": 50,
-          "reward": {
-            "battle_box_1h": 4
-          }
-        },
-        {
-          "id": "P2H1-10",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "防御型碎片x20"
-        },
-        {
-          "id": "P2H1-11",
-          "open_day": 7,
-          "tokens": 50,
-          "reward": {
-            "dust_box_1h": 4
-          }
-        },
-        {
-          "id": "P2H1-12",
-          "open_day": 7,
-          "tokens": 0,
-          "misc": "朝圣者碎片x20"
-        }
-      ],
-      "tasks": {
-        "tokens": 6750,
-        "one_time": true,
-        "note": "拆包 EventMissionList Group 10803：39 条一次性挑战任务合计 6750 代币；每日任务 Group 10801 的 120 代币/天由 daily_task 计，不重复入账。"
-      },
-      "shop": {
-        "items": [
-          {
-            "name": "序列号称号券x1",
-            "fixed": true,
-            "cost": 2000,
-            "count": 1,
-            "reward": {}
-          },
-          {
-            "name": "高级招募券x1",
-            "fixed": true,
-            "cost": 400,
-            "count": 10,
-            "reward": {}
-          },
-          {
-            "name": "招募券x1",
-            "fixed": true,
-            "cost": 400,
-            "count": 10,
-            "reward": {}
-          },
-          {
-            "name": "技能手册Ix32",
-            "fixed": true,
-            "cost": 80,
-            "count": 7,
-            "reward": {}
-          },
-          {
-            "name": "爆裂手册Ix16",
-            "fixed": true,
-            "cost": 80,
-            "count": 7,
-            "reward": {}
-          },
-          {
-            "name": "技能手册IIx24",
-            "fixed": true,
-            "cost": 100,
-            "count": 7,
-            "reward": {}
-          },
-          {
-            "name": "爆裂手册IIx12",
-            "fixed": true,
-            "cost": 100,
-            "count": 7,
-            "reward": {}
-          },
-          {
-            "name": "战斗数据辑盒(2h)x3",
-            "fixed": true,
-            "cost": 250,
-            "count": 5,
-            "reward": {
-              "battle_box_2h": 3
-            }
-          },
-          {
-            "name": "芯尘盒(2h)x3",
-            "fixed": true,
-            "cost": 250,
-            "count": 5,
-            "reward": {
-              "dust_box_2h": 3
-            }
-          },
-          {
-            "name": "攻击型碎片x30",
-            "fixed": true,
-            "cost": 60,
-            "count": 5,
-            "reward": {}
-          },
-          {
-            "name": "防御型碎片x30",
-            "fixed": true,
-            "cost": 60,
-            "count": 5,
-            "reward": {}
-          },
-          {
-            "name": "支援型碎片x30",
-            "fixed": true,
-            "cost": 60,
-            "count": 5,
-            "reward": {}
-          },
-          {
-            "name": "极乐净土碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 3,
-            "reward": {}
-          },
-          {
-            "name": "米西利斯碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 3,
-            "reward": {}
-          },
-          {
-            "name": "泰特拉碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 3,
-            "reward": {}
-          },
-          {
-            "name": "朝圣者碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 3,
-            "reward": {}
-          },
-          {
-            "name": "异常碎片x50",
-            "fixed": true,
-            "cost": 100,
-            "count": 3,
-            "reward": {}
-          },
-          {
-            "name": "循环能量x10",
-            "fixed": true,
-            "cost": 50,
-            "count": 10,
-            "reward": {}
-          },
-          {
-            "name": "芯尘x30",
-            "fixed": true,
-            "cost": 300,
-            "count": 50,
-            "reward": {
-              "dust": 30
-            }
-          },
-          {
-            "name": "信用点x2000",
-            "fixed": false,
-            "cost": 10,
-            "count": -1,
-            "reward": {
-              "credit": 2000
-            }
-          }
-        ]
-      },
-      "stage_blocks": [
-        {
-          "id": "P1N",
-          "open_day": 0,
-          "rush": false,
-          "chapters": [
-            "P1N1-1",
-            "P1N1-2",
-            "P1N1-3",
-            "P1N1-4",
-            "P1N1-5",
-            "P1N1-6",
-            "P1N1-7",
-            "P1N1-8",
-            "P1N1-9",
-            "P1N1-10",
-            "P1N1-11",
-            "P1N1-12"
-          ]
-        },
-        {
-          "id": "P2N",
-          "open_day": 0,
-          "rush": false,
-          "chapters": [
-            "P2N1-1",
-            "P2N1-2",
-            "P2N1-3",
-            "P2N1-4",
-            "P2N1-5",
-            "P2N1-6",
-            "P2N1-7",
-            "P2N1-8",
-            "P2N1-9",
-            "P2N1-10",
-            "P2N1-11",
-            "P2N1-12"
-          ]
-        },
-        {
-          "id": "P2H",
-          "open_day": 7,
-          "rush": true,
-          "chapters": [
-            "P2H1-1",
-            "P2H1-2",
-            "P2H1-3",
-            "P2H1-4",
-            "P2H1-5",
-            "P2H1-6",
-            "P2H1-7",
-            "P2H1-8",
-            "P2H1-9",
-            "P2H1-10",
-            "P2H1-11",
-            "P2H1-12"
-          ]
-        }
-      ],
-      "base_income": {
-        "credit": 59860,
-        "battle": 600440,
-        "dust": 91.95
-      },
-      "label": "21天大活动·STAR ANIS",
-      "daily_task": {
-        "per_day": {
-          "credit_box_1h": 1,
-          "dust_box_1h": 1,
-          "growth_box_1h": 1,
-          "token": 120
-        },
-        "note": "拆包 EventMissionList Group 10801：20/40/60/80/100 点分别发 信用点盒1h×1、芯尘盒1h×1、代币120、档案道具×5、成长套组1h×1。"
-      },
-      "checkin": [
-        {
-          "offset_day": 6,
-          "reward": {
-            "growth_box_8h": 1
-          },
-          "note": "14 日签到第 7 天 · 成长套组 8H×1（Reward 50007）"
-        },
-        {
-          "offset_day": 11,
-          "reward": {
-            "growth_box_12h": 1
-          },
-          "note": "14 日签到第 12 天 · 成长套组 12H×1（Reward 50012）"
-        }
-      ],
-      "_src_note": "拆包锚点 EventStory 10108/10109 / EventManager 40108/40109 / EventField 10030 febg_domeconcert_001 / 商店 9010801 / 签到 83003；挑战 7 关开放日 0/3/6/9/12/15/18 印证 21 天；国际服 2026-04-23 ~ 05-14 同为 21 天。"
     }
   }
 }

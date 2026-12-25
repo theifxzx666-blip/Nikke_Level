@@ -1,4 +1,4 @@
-/* test_event_r119.js — R119 四套专属活动模板 + 国服 12/30 起排期回归
+/* test_event_r119.js — R119/R121 四套通用数值版本档 + 国服 12/30 起排期回归
  *
  * 用户确认落地时间（2026-12-25）：
  *   ARK GUARDIAN 方舟守护者 2026-12-30 04:00 ~ 2027-01-20 03:59（21 天）
@@ -46,13 +46,13 @@ function ok(c, label) { if (c) { pass++; return true; } fail++; failures.push(la
 
 /* ---------- ① 结构与拆包硬值 ---------- */
 const SPEC = [
-  { id: "small14_arcanearchive", dur: 14, stages: 24, chals: 5, shop: 20, tasks: 8300,
+  { id: "small14_v2", dur: 14, stages: 24, chals: 5, shop: 20, tasks: 8300,
     stageTokens: 340, tickets: 45, blocks: [0, 7], rush: "H" },
-  { id: "small14_sineditor", dur: 14, stages: 24, chals: 5, shop: 20, tasks: 8300,
+  { id: "small14_v3", dur: 14, stages: 24, chals: 5, shop: 20, tasks: 8300,
     stageTokens: 340, tickets: 45, blocks: [0, 7], rush: "H" },
-  { id: "large21_arkguardian", dur: 21, stages: 36, chals: 7, shop: 20, tasks: 13100,
+  { id: "large21_v2", dur: 21, stages: 36, chals: 7, shop: 20, tasks: 13100,
     stageTokens: 680, tickets: 70, blocks: [0, 7, 14], rush: "P2H" },
-  { id: "large21_staranis", dur: 21, stages: 36, chals: 7, shop: 20, tasks: 6750,
+  { id: "large21_v3", dur: 21, stages: 36, chals: 7, shop: 20, tasks: 6750,
     stageTokens: 680, tickets: 70, blocks: [0, 0, 7], rush: "P2H" },
 ];
 SPEC.forEach((s) => {
@@ -74,8 +74,8 @@ SPEC.forEach((s) => {
   eq(t.base_income.dust, 91.95, s.id + " base_income.dust");
 });
 
-const arc = T.small14_arcanearchive, sin = T.small14_sineditor;
-const ark = T.large21_arkguardian, star = T.large21_staranis;
+const arc = T.small14_v2, sin = T.small14_v3;
+const ark = T.large21_v2, star = T.large21_v3;
 eq(arc.challenges[3].first.challenger_box, 42, "Arcane 挑战 1-4 首通挑战者箱 42");
 eq(arc.challenges[3].sweep.challenger_box, 21, "Arcane 挑战 1-4 扫荡挑战者箱 21");
 eq(arc.challenges[4].first.challenger_box, 50, "Arcane 挑战 1-5 首通挑战者箱 50");
@@ -102,14 +102,14 @@ ok(ark._src_note.indexOf("沿用 large21") >= 0, "ARK 每日任务/签到沿用�
 
 /* ---------- ② 引擎实跑基线（起始日无关） ---------- */
 const BASE = {
-  large21_arkguardian:       { days: 21, credit: 3016500, battle: 13149806, dust: 240, challenger: 450, c1: 35, b1: 14, d1: 493, g1: 21, g8: 1, g12: 1 },
-  small14_arcanearchive:     { days: 14, credit: 1728520, battle: 13149806, dust: 240, challenger: 205, c1: 10, b1: 10, d1: 324, g1: 14, g8: 0, g12: 0 },
-  small14_sineditor:         { days: 14, credit: 1728520, battle: 13149806, dust: 240, challenger: 205, c1: 10, b1: 10, d1: 324, g1: 14, g8: 0, g12: 0 },
-  large21_staranis:          { days: 21, credit: 3534500, battle: 13149806, dust: 240, challenger: 450, c1: 35, b1: 14, d1: 563, g1: 21, g8: 1, g12: 1 },
+  large21_v2:       { days: 21, credit: 3016500, battle: 13149806, dust: 240, challenger: 450, c1: 35, b1: 14, d1: 493, g1: 21, g8: 1, g12: 1 },
+  small14_v2:     { days: 14, credit: 1728520, battle: 13149806, dust: 240, challenger: 205, c1: 10, b1: 10, d1: 324, g1: 14, g8: 0, g12: 0 },
+  small14_v3:         { days: 14, credit: 1728520, battle: 13149806, dust: 240, challenger: 205, c1: 10, b1: 10, d1: 324, g1: 14, g8: 0, g12: 0 },
+  large21_v3:          { days: 21, credit: 3534500, battle: 13149806, dust: 240, challenger: 450, c1: 35, b1: 14, d1: 563, g1: 21, g8: 1, g12: 1 },
 };
 const FIRST = {
-  large21_arkguardian: "2026-12-30", small14_arcanearchive: "2027-01-06",
-  small14_sineditor: "2027-01-13", large21_staranis: "2027-01-27",
+  large21_v2: "2026-12-30", small14_v2: "2027-01-06",
+  small14_v3: "2027-01-13", large21_v3: "2027-01-27",
 };
 Object.keys(BASE).forEach((id) => {
   const b = BASE[id], start = FIRST[id];
@@ -130,20 +130,20 @@ Object.keys(BASE).forEach((id) => {
     eq(((f["成长套组"] || {})[12] || 0), b.g12, tag + " 成长套组(12h)");
   });
 });
-eq((EV.planActivity("large21_staranis", "2027-01-27", null).totals.selectable["方舟官方补给物资Ⅰ"] || 0),
+eq((EV.planActivity("large21_v3", "2027-01-27", null).totals.selectable["方舟官方补给物资Ⅰ"] || 0),
    0, "STAR ANIS 不产方舟官方补给物资Ⅰ（签到/任务均无 ark_box）");
 
 /* ---------- ③ v16.js 预置行 ---------- */
 const v16 = fs.readFileSync(path.join(__dirname, "js", "v16.js"), "utf8");
 [
-  "'large21_arkguardian|2026-12-30': 'ARK GUARDIAN 方舟守护者'",
-  "'small14_arcanearchive|2027-01-06': 'Arcane Archive 秘密档案'",
-  "'small14_sineditor|2027-01-13': 'SIN EDITOR 罪孽编者'",
-  "'large21_staranis|2027-01-27': 'STAR ANIS 星之阿妮斯'",
-  "{ tpl: 'large21_arkguardian', date: '2026-12-30' }",
-  "{ tpl: 'small14_arcanearchive', date: '2027-01-06' }",
-  "{ tpl: 'small14_sineditor', date: '2027-01-13' }",
-  "{ tpl: 'large21_staranis', date: '2027-01-27' }",
+  "'large21_v2|2026-12-30': 'ARK GUARDIAN 方舟守护者'",
+  "'small14_v2|2027-01-06': 'Arcane Archive 秘密档案'",
+  "'small14_v3|2027-01-13': 'SIN EDITOR 罪孽编者'",
+  "'large21_v3|2027-01-27': 'STAR ANIS 星之阿妮斯'",
+  "{ tpl: 'large21_v2', date: '2026-12-30' }",
+  "{ tpl: 'small14_v2', date: '2027-01-06' }",
+  "{ tpl: 'small14_v3', date: '2027-01-13' }",
+  "{ tpl: 'large21_v3', date: '2027-01-27' }",
 ].forEach((s) => ok(v16.indexOf(s) >= 0, "v16.js 含 " + s));
 ok(v16.indexOf("{ tpl: 'small14', date: '2026-12-30' }") < 0, "v16.js 12-30 不再用通用 small14");
 ok(v16.indexOf("{ tpl: 'large21', date: '2027-01-06' }") < 0, "v16.js 01-06 不再用通用 large21");
@@ -153,8 +153,18 @@ ok(v16.indexOf("{ tpl: 'large21', date: '2027-02-10' }") >= 0, "v16.js 02-10 21 
 ok(v16.indexOf("{ tpl: 'large21', date: '2027-02-24' }") >= 0, "v16.js 02-24 21 天待定档");
 eq((v16.match(/\{ tpl: '/g) || []).length, 11, "v16.js SEED_EVENTS 共 11 档");
 eq(EV.templateList().length, 9, "模板清单 9 档");
+/* R121：下拉名称一律按「持续时长 + 有无地图 + 数值版本」，不得出现活动名称 */
+const NAMES = ["秘密档案", "罪孽编者", "金币追逐战", "方舟守护者", "STAR ANIS",
+               "ARK GUARDIAN", "ARCANE ARCHIVE", "SIN EDITOR", "COINS IN RUSH", "LIE CAUSE RECOIL"];
+Object.keys(T).forEach((id) => {
+  const t = T[id];
+  NAMES.forEach((n) => {
+    ok((t.label || "").indexOf(n) < 0 && (t.event || "").indexOf(n) < 0,
+       "模板 " + id + " 的 label/event 不含活动名「" + n + "」");
+  });
+});
 const app = fs.readFileSync(path.join(__dirname, "js", "app.js"), "utf8");
-ok(app.indexOf("data/event_templates.json?v=20261225a") >= 0, "app.js 模板缓存版本 20261225a");
+ok(app.indexOf("data/event_templates.json?v=20261225c") >= 0, "app.js 模板缓存版本 20261225c");
 
 console.log("=== test_event_r119 ===");
 console.log("通过 " + pass + " 项，失败 " + fail + " 项");
