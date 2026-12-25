@@ -148,10 +148,10 @@ check("large28map 主线 36 关 / 挑战 7 关", (TPL.templates.large28map.stage
 check("large28map 关卡组开放日 0/7/14", TPL.templates.large28map.stage_blocks.map(function (b) { return b.open_day; }).join("/") === "0/7/14" ? 1 : 0, 1, 0);
 
 /* ---------- 下拉标签口径（R58）：带地图的一律「·地图」结尾，无地图不加后缀 ---------- */
-check("标签：large21 = 21天大活动·地图（tokens 含地图隐藏道具 1200）",
-  TPL.templates.large21.label === "21天大活动·地图" ? 1 : 0, 1, 0);
-check("标签：large21map = 21天大活动·地图（C）（通用版本名，无活动名）",
-  TPL.templates.large21map.label === "21天大活动·地图（C）" ? 1 : 0, 1, 0);
+check("标签：large21 = 21天大活动",
+  TPL.templates.large21.label === "21天大活动" ? 1 : 0, 1, 0);
+check("标签：large21map = 21天大活动·地图",
+  TPL.templates.large21map.label === "21天大活动·地图" ? 1 : 0, 1, 0);
 check("标签：large28map = 28天大活动·地图",
   TPL.templates.large28map.label === "28天大活动·地图" ? 1 : 0, 1, 0);
 check("标签：large28 无地图故无「·地图」后缀",
@@ -200,10 +200,8 @@ check("inject 空 schedule 原样返回", EV.inject(snapNoAct, EV.EMPTY_SCHEDULE
 /* ---------- 模板清单 ---------- */
 /* R107：新增 large14map（COINS IN RUSH 带地图大活动）→ 清单 4 → 5 档
    R112：活动期改 21 天，键名 large14map → large21map
-   R119：新增四套拆包数值档 → 清单 5 → 9 档
-   R121：四套改为通用版本档 small14_v2 / small14_v3 / large21_v2 / large21_v3，清单仍 9 档
-   R122：按商店兑换数量合并 small14_v3 → small14_v2、large21_v3 → large21map，清单 9 → 7 档 */
-check("模板清单 7 档", EV.templateList().length, 7, 0);
+   R123：简化回 5 档通用模板，只按「持续时长 + 有无地图」分类 */
+check("模板清单 5 档", EV.templateList().length, 5, 0);
 check("small14 duration=14", TPL.templates.small14.duration, 14, 0);
 check("large21 duration=21", TPL.templates.large21.duration, 21, 0);
 check("large28 duration=28", TPL.templates.large28.duration, 28, 0);

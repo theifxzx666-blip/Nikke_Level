@@ -50,7 +50,7 @@ function ok(c, label) { if (c) { pass++; return true; } fail++; failures.push(la
 ok(!!T, "large21map 模板存在");
 eq(T.type, "large21map", "type");
 eq(T.duration, 21, "duration = 21 天（官方 12-02 04:00 ~ 12-23 03:59）");
-eq(T.label, "21天大活动·地图（C）", "label 标出 21 天 + 地图 + 通用版本（不含活动名）");
+eq(T.label, "21天大活动·地图", "label 标出 21 天 + 地图（不含活动名）");
 ok(TPL.templates.large14map === undefined, "旧键 large14map 已移除（防误用 14 天口径）");
 eq(T.stages.length, 36, "36 关（2 部 × 12 + 困难 12）");
 eq(T.challenges.length, 7, "挑战 7 关");
