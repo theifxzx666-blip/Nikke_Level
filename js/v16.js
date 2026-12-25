@@ -292,14 +292,19 @@
      官方公告 2026-12-02 04:00 ~ 12-23 03:59（14 日只是活动内的签到子活动），
      拆包也印证：挑战 7 关按 0/3/6/9/12/15/18 开放，最后一档第 19 天开、留 3 天打完。 */
   /* 国服（胜利女神：新的希望）官方活动名，按「模板id|起始日期」索引。
-     来源：国服制作组笔记 + 11/4 更新公告 + 1.5 周年前瞻。
-     2026-12-30 与 2027-01-13 两期官方还没公布，先用模板名。 */
+     来源：国服制作组笔记 + 各期更新公告 + 拆包锚点。
+     R119（2026-12-25）：按用户确认的四档落地时间补 12-30 / 01-13 / 01-20 / 01-27，
+     四套专属模板见 data/event_templates.json；STAR ANIS 为春节版本，21 天带地图。 */
   var EVENT_NAMES = {
     'large28map|2026-10-21': 'Lie cause Recoil',       /* 莉可丽丝联动 · 28 天带地图 */
     'small14|2026-11-04': 'TRUE FLAVOR 真味心意',
     'large21|2026-11-18': 'GODDESS FALL 女神陨落',
     'large21map|2026-12-02': 'COINS IN RUSH 金币追逐战',   /* R112：21 天带地图大活动（官方 12-02 04:00 ~ 12-23 03:59） */
-    'large21|2026-12-16': 'ICE DRAGON SAGA 冰龙传奇'
+    'large21|2026-12-16': 'ICE DRAGON SAGA 冰龙传奇',
+    'large21_arkguardian|2026-12-30': 'ARK GUARDIAN 方舟守护者',   /* 官方 12-30 04:00 ~ 01-20 03:59，21 天 */
+    'small14_arcanearchive|2027-01-13': 'Arcane Archive 秘密档案',
+    'small14_sineditor|2027-01-20': 'SIN EDITOR 罪孽编者',
+    'large21_staranis|2027-01-27': 'STAR ANIS 星之阿妮斯'
   };
   var SEED_EVENTS = [
     { tpl: 'large28map', date: '2026-10-21' },   /* 联动大型活动，28 天带地图 */
@@ -307,8 +312,10 @@
     { tpl: 'large21', date: '2026-11-18' },
     { tpl: 'large21map', date: '2026-12-02' },   /* R112：拆包 EventField 82500 = febg_coinrush_002，带地图，21 天 */
     { tpl: 'large21', date: '2026-12-16' },
-    { tpl: 'small14', date: '2026-12-30' },
-    { tpl: 'large21', date: '2027-01-13' }
+    { tpl: 'large21_arkguardian', date: '2026-12-30' },   /* R119：21 天，官方已定 */
+    { tpl: 'small14_arcanearchive', date: '2027-01-13' }, /* R119：14 天 */
+    { tpl: 'small14_sineditor', date: '2027-01-20' },     /* R119：14 天 */
+    { tpl: 'large21_staranis', date: '2027-01-27' }       /* R119：春节版本，21 天带地图 */
   ];
 
   var _seedTries = 0, _seedDone = false;

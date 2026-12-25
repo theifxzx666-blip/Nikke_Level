@@ -5,6 +5,19 @@
 
 ---
 
+## 2026-12-25 · 录入四套专属活动模板与 12/30–1/27 排期（R119）
+
+- 依据：制作组笔记第 12 期（12-30「ARK GUARDIAN 方舟守护者」、1 月陆续上线「Arcane Archive 秘密档案」「SIN EDITOR 罪孽编者」、1 月底新春庆典）+ 用户确认落地时间 + 母体拆包静态表。
+- 排期与模板（`SEED_EVENTS` / `EVENT_NAMES` 同步，共 9 行）：
+  - `2026-12-30` `large21_arkguardian` ARK GUARDIAN 方舟守护者，官方 04:00 ~ 2027-01-20 03:59，21 天；拆包 EventStory 10098 / Manager 40098 / 商店 9009801 / 任务 Group 9803（39 条 13100 代币）。
+  - `2027-01-13` `small14_arcanearchive` Arcane Archive 秘密档案，14 天；EventStory 10077 / 商店 9007701 / Group 7703（26 条 8300 代币）。
+  - `2027-01-20` `small14_sineditor` SIN EDITOR 罪孽编者，14 天；EventStory 10100 / 商店 9010001 / Group 10003（26 条 8300 代币）。
+  - `2027-01-27` `large21_staranis` STAR ANIS 星之阿妮斯，春节版本 21 天带地图；EventStory 10108/10109 / Manager 40108/40109 / EventField 10030 `febg_domeconcert_001`（EventSystemType=10）/ 商店 9010801 / 签到 83003。挑战 7 关开放日 0/3/6/9/12/15/18 与 36 关两段结构印证 21 天，国际服 2026-04-23 ~ 05-14 亦为 21 天。
+- STAR ANIS 每日任务与签到按拆包实证：Group 10801 每日 信用点盒1h×1、芯尘盒1h×1、成长套组1h×1、代币 120；Group 10803 一次性 6750 代币（不重复计每日 120）；14 日签到 83003 第 7 天成长套组8H、第 12 天成长套组12H（`offset_day` 6 / 11）。其余三活动拆包未见独立每日任务/签到，`daily_task` 与 `checkin` 沿用 `small14` / `large21` 同类口径，已在模板 `_src_note` 标明。
+- 引擎实跑基线（起始日无关）：ARK 信用点 3,016,500 / 挑战者箱 450 / 芯尘盒1h 493；Arcane 与 SIN 均 1,728,520 / 205 / 324；STAR ANIS 3,534,500 / 450 / 563（无方舟官方补给物资Ⅰ）。四套挑战关首通/扫荡、商店 20 项、免费珠宝门票 45/45/70/70 全部对齐拆包。
+- 验证：新增 `test_event_r119.js` **140 项全过**；`test_event_units.js` 模板清单断言 5 → 9 档，全量测试除 `test_mod_stats.js` 外全绿（`test_mod_stats.js` 因工作区存在未提交的 mod_stats.html「04:00 游戏日日切」改动触发 TDZ，非本轮引入，未动该文件）。
+- 缓存版本：`data/event_templates.json?v=20261225a`（app.js / ledger.html）、`js/v16.js?v=20261225a`（index.html）。
+
 ## 2026-12-08 · 默认表单不再带过期日期（R118）
 
 - 问题（真页面实跑发现）：`defaultForm()` 写死 `recorded="2026-09-02"`、`future_open="2026-10-14"`，到 12 月已全是过去日期。新用户或清缓存后首次进页面，数据日期被当成 97 天前（自然积累虚高），且「开放日」按历史日期算 —— 实测出现「开放日（2026-10-14）全部箱启用可达 524 级」。

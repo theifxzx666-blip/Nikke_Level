@@ -197,8 +197,9 @@ check("inject 空 schedule 原样返回", EV.inject(snapNoAct, EV.EMPTY_SCHEDULE
 
 /* ---------- 模板清单 ---------- */
 /* R107：新增 large14map（COINS IN RUSH 带地图大活动）→ 清单 4 → 5 档
-   R112：活动期改 21 天，键名 large14map → large21map */
-check("模板清单 5 档", EV.templateList().length, 5, 0);
+   R112：活动期改 21 天，键名 large14map → large21map
+   R119：新增 ARK / ARCANE / SIN / STAR ANIS 四套专属模板 → 清单 5 → 9 档 */
+check("模板清单 9 档", EV.templateList().length, 9, 0);
 check("small14 duration=14", TPL.templates.small14.duration, 14, 0);
 check("large21 duration=21", TPL.templates.large21.duration, 21, 0);
 check("large28 duration=28", TPL.templates.large28.duration, 28, 0);
