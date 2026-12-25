@@ -2,9 +2,10 @@
  *
  * 用户确认落地时间（2026-12-25）：
  *   ARK GUARDIAN 方舟守护者 2026-12-30 04:00 ~ 2027-01-20 03:59（21 天）
- *   Arcane Archive 秘密档案 2027-01-13（14 天）
- *   SIN EDITOR 罪孽编者     2027-01-20（14 天）
+ *   Arcane Archive 秘密档案 2027-01-06（14 天，R120 调整）
+ *   SIN EDITOR 罪孽编者     2027-01-13（14 天，R120 调整）
  *   STAR ANIS 星之阿妮斯     2027-01-27（春节版本，21 天带地图）
+ *   R120 追加：02-10 / 02-24 两档 21 天待定（通用 large21）
  *
  * 覆盖：
  *   ① 四套模板结构（关卡 / 挑战 / 商店 / 开放日 / 门票 / 每日任务 / 签到）
@@ -107,8 +108,8 @@ const BASE = {
   large21_staranis:          { days: 21, credit: 3534500, battle: 13149806, dust: 240, challenger: 450, c1: 35, b1: 14, d1: 563, g1: 21, g8: 1, g12: 1 },
 };
 const FIRST = {
-  large21_arkguardian: "2026-12-30", small14_arcanearchive: "2027-01-13",
-  small14_sineditor: "2027-01-20", large21_staranis: "2027-01-27",
+  large21_arkguardian: "2026-12-30", small14_arcanearchive: "2027-01-06",
+  small14_sineditor: "2027-01-13", large21_staranis: "2027-01-27",
 };
 Object.keys(BASE).forEach((id) => {
   const b = BASE[id], start = FIRST[id];
@@ -136,16 +137,21 @@ eq((EV.planActivity("large21_staranis", "2027-01-27", null).totals.selectable["�
 const v16 = fs.readFileSync(path.join(__dirname, "js", "v16.js"), "utf8");
 [
   "'large21_arkguardian|2026-12-30': 'ARK GUARDIAN 方舟守护者'",
-  "'small14_arcanearchive|2027-01-13': 'Arcane Archive 秘密档案'",
-  "'small14_sineditor|2027-01-20': 'SIN EDITOR 罪孽编者'",
+  "'small14_arcanearchive|2027-01-06': 'Arcane Archive 秘密档案'",
+  "'small14_sineditor|2027-01-13': 'SIN EDITOR 罪孽编者'",
   "'large21_staranis|2027-01-27': 'STAR ANIS 星之阿妮斯'",
   "{ tpl: 'large21_arkguardian', date: '2026-12-30' }",
-  "{ tpl: 'small14_arcanearchive', date: '2027-01-13' }",
-  "{ tpl: 'small14_sineditor', date: '2027-01-20' }",
+  "{ tpl: 'small14_arcanearchive', date: '2027-01-06' }",
+  "{ tpl: 'small14_sineditor', date: '2027-01-13' }",
   "{ tpl: 'large21_staranis', date: '2027-01-27' }",
 ].forEach((s) => ok(v16.indexOf(s) >= 0, "v16.js 含 " + s));
 ok(v16.indexOf("{ tpl: 'small14', date: '2026-12-30' }") < 0, "v16.js 12-30 不再用通用 small14");
-ok(v16.indexOf("{ tpl: 'large21', date: '2027-01-13' }") < 0, "v16.js 01-13 不再用通用 large21");
+ok(v16.indexOf("{ tpl: 'large21', date: '2027-01-06' }") < 0, "v16.js 01-06 不再用通用 large21");
+ok(v16.indexOf("'large21|2027-02-10': '待定'") >= 0, "v16.js 02-10 名称标待定");
+ok(v16.indexOf("'large21|2027-02-24': '待定'") >= 0, "v16.js 02-24 名称标待定");
+ok(v16.indexOf("{ tpl: 'large21', date: '2027-02-10' }") >= 0, "v16.js 02-10 21 天待定档");
+ok(v16.indexOf("{ tpl: 'large21', date: '2027-02-24' }") >= 0, "v16.js 02-24 21 天待定档");
+eq((v16.match(/\{ tpl: '/g) || []).length, 11, "v16.js SEED_EVENTS 共 11 档");
 eq(EV.templateList().length, 9, "模板清单 9 档");
 const app = fs.readFileSync(path.join(__dirname, "js", "app.js"), "utf8");
 ok(app.indexOf("data/event_templates.json?v=20261225a") >= 0, "app.js 模板缓存版本 20261225a");
