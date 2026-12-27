@@ -52,6 +52,7 @@ const SPEC = [
   { id: "large28",    label: "28天大活动",     dur: 28, stages: 36, chals: 7 },
   { id: "large28map", label: "28天大活动·地图", dur: 28, stages: 36, chals: 7 },
 ];
+eq(T.small14.stages.find(s => s.id === "N1-11").tokens, 30 + 50, "国际服 53/54/68 普通 1-11 清关代币加满加成");
 eq(EV.templateList().length, 5, "模板清单 5 档");
 eq(Object.keys(T).join(","), SPEC.map((s) => s.id).join(","), "模板顺序：时长 → 有无地图");
 SPEC.forEach((s) => {
@@ -80,7 +81,7 @@ Object.keys(T).forEach((id) => {
 
 /* ---------- ② 引擎实跑基线（起始日无关） ---------- */
 const BASE = {
-  small14:    { days: 14, credit: 2398520, battle: 13149806, dust: 240, challenger: 205, c1: 10, b1: 10, d1: 324, g1: 14 },
+  small14:    { days: 14, credit: 2398520 + (1 + 7 * 5 - 12) * 2000, battle: 13149806, dust: 240, challenger: 205, c1: 10, b1: 10, d1: 324, g1: 14 },
   large21:    { days: 21, credit: 4580500, battle: 13149806, dust: 240, challenger: 450, c1: 35, b1: 14, d1: 493, g1: 21 },
   large21map: { days: 21, credit: 3540500, battle: 13149806, dust: 240, challenger: 450, c1: 35, b1: 14, d1: 539, g1: 21 },
   large28:    { days: 28, credit: 5447420, battle: 13149806, dust: 240, challenger: 625, c1: 14, b1: 14, d1: 612, g1: 28 },
@@ -130,7 +131,7 @@ const v16 = fs.readFileSync(path.join(__dirname, "js", "v16.js"), "utf8");
 ].forEach((s) => ok(v16.indexOf(s) >= 0, "v16.js 含 " + s));
 eq((v16.match(/\{ tpl: '/g) || []).length, 11, "v16.js SEED_EVENTS 共 11 档");
 const app = fs.readFileSync(path.join(__dirname, "js", "app.js"), "utf8");
-ok(app.indexOf("data/event_templates.json?v=20261225e") >= 0, "app.js 模板缓存版本 20261225e");
+ok(app.indexOf("data/event_templates.json?v=20261227b") >= 0, "app.js 模板缓存版本 20261227b");
 
 console.log("=== test_event_r119 ===");
 console.log("通过 " + pass + " 项，失败 " + fail + " 项");

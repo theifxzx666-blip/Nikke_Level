@@ -39,7 +39,7 @@ function selOf(tot, name) { return tot.selectable[name] || 0; }
      · 补 14/28 天官方签到；新增 12h 三资源盒
      · 挑战关数值改为官方精确值（不再 K 取整）；挑战 1-2/1-3 补高品质铸模×5（不涉三资源） */
 const BASE = {
-  small14: { days: 14, credit: 2398520, battle: 13149806, dust: 240, challenger: 205,
+  small14: { days: 14, credit: 2398520 + (1 + 7 * 5 - 12) * 2000, battle: 13149806, dust: 240, challenger: 205,
              c1: 10, c12: 1, b1: 10, b12: 1, d1: 324, d12: 1, b2: 12, d2: 12, g1: 14, g8: 0, g12: 0, ark: 24 },
   large21: { days: 21, credit: 4580500, battle: 13149806, dust: 240, challenger: 450,
              c1: 35, c12: 0, b1: 14, b12: 0, d1: 493, d12: 0, b2: 15, d2: 15, g1: 21, g8: 1, g12: 1, ark: 46 },

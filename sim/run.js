@@ -72,8 +72,8 @@ for (let i = 0; i < N; i++) {
   }
   const nextFeasible = okAt(steps + 1) === true;
 
-  const Mc = Math.min(M, 1001);
-  rows.push({ i, cur, M, Mc, A, UB, R1, R2, ubGap: UB - M, overCap: M > 1001, dMA: A - M, dMA_neg: M - A, dMR: M - R1, violation, nextFeasible, rule: ares.rule });
+  const Mc = Math.min(M, C.LEVEL_MAX);
+  rows.push({ i, cur, M, Mc, A, UB, R1, R2, ubGap: UB - M, overCap: M > C.LEVEL_MAX, dMA: A - M, dMA_neg: M - A, dMR: M - R1, violation, nextFeasible, rule: ares.rule });
 }
 
 const ms = Date.now() - t0;
@@ -114,14 +114,14 @@ L.push('| 指标 | 值 |');
 L.push('| :--- | ---: |');
 L.push(`| 我方 < 独立策略（我方次优） | **${summary.M_lt_A}** |`);
 L.push(`| 我方 > 独立策略 | ${summary.M_gt_A} |`);
-L.push(`| 我方 < pinkuro 原样（同为 ≤1001 口径） | ${summary.M_lt_R1} |`);
-L.push(`| 我方 > pinkuro 原样（同为 ≤1001 口径） | ${summary.M_gt_R1} |`);
+L.push(`| 我方 < pinkuro 原样（统一国际服档位） | ${summary.M_lt_R1} |`);
+L.push(`| 我方 > pinkuro 原样（统一国际服档位） | ${summary.M_gt_R1} |`);
 L.push(`| 我方 < pinkuro（换我方档位语义） | ${summary.M_lt_R2} |`);
 L.push(`| 我方 > pinkuro（换我方档位语义） | ${summary.M_gt_R2} |`);
 L.push(`| 可行性非单调（二分假设失效） | **${summary.monoViolation}** |`);
 L.push(`| 我方答案非最大（M+1 仍可行） | **${summary.notMaximal}** |`);
 L.push(`| M 已达松弛上界（已证最优） | ${summary.provenOptimal} / ${N} |`);
-L.push(`| M 超过 1001 级（游戏上限外） | **${summary.overCap}** |`);
+L.push(`| M 超过 表内可推算等级 | **${summary.overCap}** |`);
 L.push('');
 L.push('差值为 0 的样本已从直方图剔除。');
 L.push('');

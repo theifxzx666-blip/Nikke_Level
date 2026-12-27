@@ -37,7 +37,9 @@
     var num = parseFloat(m[1]);
     var suffix = m[2].toLowerCase();
     var mult = UNITS[suffix] || 1.0;
-    return { raw: raw, value: num * mult, precision: suffix ? "rounded" : "exact", unit: suffix, source: "parsed" };
+    // 整数资源用 K 显示后读回，避免 134043.257K 多出浮点尾差。
+    var value = suffix === "k" && /^[-+]?\d+(?:\.\d{1,3})?$/.test(m[1]) ? Math.round(num * mult) : num * mult;
+    return { raw: raw, value: value, precision: suffix ? "rounded" : "exact", unit: suffix, source: "parsed" };
   }
 
   function num(value, def) {
@@ -57,11 +59,9 @@
   }
 
   /* ---------- 等级边界 ----------
-     消耗表只覆盖 201~1001（末档 801 管到 1001），越界就是无数据支撑的外推：
-     200 以下逐级结构完全不同（红球只在门槛级消耗），1001 以上表里没有数据。
-     2026-12-07 仿真 2000 组：86 组被算到 1001 以上，最高虚增 133 级；
-     2026-09-17 对照报告也已指出「填 150 会按 201 档算，高估 124.8%」。 */
-  var LEVEL_MIN = 200, LEVEL_MAX = 1001;
+     国际服 CharacterLevelTable 末行 1400 是当前等级的单级消耗。
+     1401 是可计算目标上界，账号突破限制另计。 */
+  var LEVEL_MIN = 200, LEVEL_MAX = 1401;
 
   function clampLevel(raw, def) {
     var v = parseInt(raw, 10);
@@ -95,8 +95,8 @@
         else break;
       }
       return {
-        credit: chosen.credit * 1000.0,
-        battle_data: chosen.battle_data * 1000.0,
+        credit: Math.round(chosen.credit * 1000),
+        battle_data: Math.round(chosen.battle_data * 1000),
         core_dust: Number(chosen.core_dust),
       };
     }
@@ -114,7 +114,7 @@
   }
 
   function affordableLevels(resources, snapshot, startLevel, limit) {
-    limit = Math.min(limit || 1000, LEVEL_MAX - startLevel);
+    limit = Math.min(limit ?? Infinity, LEVEL_MAX - startLevel);
     var balance = { credit: resources.credit || 0, battle_data: resources.battle_data || 0, core_dust: resources.core_dust || 0 };
     var levels = 0;
     while (levels < limit) {
@@ -127,7 +127,7 @@
   }
 
   function affordableLevelsSingle(resources, snapshot, startLevel, resource, limit) {
-    limit = Math.min(limit || 1000, LEVEL_MAX - startLevel);
+    limit = Math.min(limit ?? Infinity, LEVEL_MAX - startLevel);
     var balance = resources[resource] || 0.0;
     var levels = 0;
     while (levels < limit) {

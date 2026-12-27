@@ -259,7 +259,7 @@
   /* ---------- 活动收益（可选）：模板由 data/event_templates.json 运行时加载 ---------- */
   function loadEventTemplates() {
     if (!EV) return Promise.resolve();
-    return fetch("data/event_templates.json?v=20261225e")
+    return fetch("data/event_templates.json?v=20261227b")
       .then(function (r) { return r.json(); })
       .then(function (d) { EV.setTemplates(d); })
       .catch(function () { EV.setTemplates(null); });
@@ -726,7 +726,7 @@
       if (tiers[i].level <= level) chosen = tiers[i];
       else break;
     }
-    return { level: chosen.level, credit: chosen.credit * 1000, battle_data: chosen.battle_data * 1000, core_dust: Number(chosen.core_dust) };
+    return { level: chosen.level, credit: Math.round(chosen.credit * 1000), battle_data: Math.round(chosen.battle_data * 1000), core_dust: Number(chosen.core_dust) };
   }
 
   function syncCostFromLevel() {
@@ -745,7 +745,8 @@
     var wrap = $("costPreviewWrap");
     if (!wrap) return;
     var lvl = parseInt(val("f_current"), 10) || 0;
-    var tgt = Math.max(parseInt(val("f_target"), 10) || 0, parseInt(val("f_alternate"), 10) || 0);
+    var tgt = Math.min(C.LEVEL_MAX, Math.max(parseInt(val("f_target"), 10) || 0, parseInt(val("f_alternate"), 10) || 0));
+    if (lvl) lvl = C.clampLevel(lvl);
     if (!lvl || !tgt || tgt <= lvl || !COST_TIERS || !COST_TIERS.length) { wrap.innerHTML = ""; return; }
     var segments = [];
     var cursor = lvl;
@@ -793,7 +794,7 @@
       });
       html += "</table>";
     }
-    html += "<p class='hint'>按内置阶梯表（每 50 级一档）估算；⬆ 表示该段消耗相比上一档提升。手动填写的消耗仅覆盖当前等级所在档位，跨入更高档仍按内置阶梯表逐级递增；三项都留空时按内置阶梯表计算。</p></div>";
+    html += "<p class='hint'>按国际服升级表估算，801 级起每 200 级一档，最高推算至 1401 级，实际突破上限取决于账号；⬆ 表示该段消耗相比上一档提升。手动填写的消耗仅覆盖当前等级所在档位，跨入更高档仍按内置阶梯表逐级递增；三项都留空时按内置阶梯表计算。</p></div>";
     wrap.innerHTML = html;
   }
 
@@ -836,7 +837,7 @@
         if (tiers[i].level <= level) chosen = tiers[i];
         else break;
       }
-      return { credit: chosen.credit * 1000, battle_data: chosen.battle_data * 1000, core_dust: Number(chosen.core_dust) };
+      return { credit: Math.round(chosen.credit * 1000), battle_data: Math.round(chosen.battle_data * 1000), core_dust: Number(chosen.core_dust) };
     }
     var perLevel = { credit: 0, battle_data: 0, core_dust: 0 };
     var hasManual = f.cost_credit || f.cost_battle || f.cost_dust;
@@ -870,7 +871,7 @@
       return { name: def.name, quantity: parseInt(f[def.id] || 0, 10), options: def.options };
     });
     var openDate = f.future_open ? new Date(f.future_open + "T00:00:00") : null;
-    /* 等级边界：见 core.js clampLevel（200~1001）。越界值回写输入框，用户能看见被纠正。
+    /* 等级边界：见 core.js clampLevel（200~1401）。越界值回写输入框，用户能看见被纠正。
        R108 重构后 buildSnapshot 由 calculate() 传入 currentLevel，故在此收敛入参。 */
     currentLevel = C.clampLevel(currentLevel, 474);
     if (String(currentLevel) !== String(f.current).trim()) setVal("f_current", currentLevel);
@@ -905,6 +906,8 @@
       // 每种箱子各保留 1 个不开：仅影响计算（由 calculate() 生成保留后的快照），表单仍显示原始库存
       keep_one_box: f.keep_one_box === "是",
     };
+    if (f.target && Number(f.target) !== snap.target_sync_level) setVal("f_target", snap.target_sync_level);
+    if (f.alternate && Number(f.alternate) !== snap.alternate_target_level) setVal("f_alternate", snap.alternate_target_level);
     return snap;
   }
 
@@ -1162,7 +1165,7 @@
       if (es.days_after_open) seg.push("开放日后到账 <b>" + es.days_after_open + " 天</b>（计入开放日后的未来收益）");
       info.push("<p>与「预计新主线开放日（" + es.future_open + "）」的关系：" + (seg.length ? seg.join("；") : "无交集") + "。</p>");
     }
-    info.push("<p>商店按既有兑换节点自动兑换（Hard 开放日清一轮固定物资；活动结束前把剩余代币一次性兑成信用点）；"
+    info.push("<p>小型及未标地图的大活动按每关加成 50 代币估算，标地图的模板仅计基础掉落。商店按既有兑换节点自动兑换（Hard 开放日清一轮固定物资；活动结束前把剩余代币一次性兑成信用点）；"
       + "每日任务与签到奖励按模板规则逐日/定时到账。活动「一天」= 一次凌晨 04:00 服务器重置。</p>");
 
     var card = extraCard(box, "活动收益（" + es.days + " 天）", info, "活动计入规则与明细");
@@ -2073,7 +2076,7 @@
           chs.forEach(function (ch) { fmap[ch] = O.stagesInChapter(ch, mode); });
         });
         // 阶梯消耗表（带版本参数，避开 Pages/浏览器缓存导致档位表不生效）
-        return fetch("data/level_cost_table.json?v=3").then(function (r) { return r.json(); }).then(function (d) {
+        return fetch("data/level_cost_table.json?v=4").then(function (r) { return r.json(); }).then(function (d) {
           if (d && d.kind === "tiered_per_level") COST_TIERS = d.tiers || [];
         }).catch(function () { COST_TIERS = []; });
       })

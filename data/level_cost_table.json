@@ -1,9 +1,9 @@
 {
-  "version": 3,
-  "source": "CharacterLevelTable (CN 152025 / 152837)",
+  "version": 4,
+  "source": "CharacterLevelTable (intl 153 / 588579)",
   "kind": "tiered_per_level",
   "unit": "credit/battle_data 单位 K（×1000 后为每级实值）；core_dust 单位 个",
-  "tier_source_note": "同步器按当前等级查档，200 级沿用首档。两份国服表逐级一致，国际服参考 Prydwen 分档。",
+  "tier_source_note": "同步器按当前等级查档，200 级沿用首档。国际服两批表逐级一致，末行 1400 对应升级到 1401。国服 152025 / 152837 仅核对到 1000。",
   "tiers": [
     {
       "level": 201,
@@ -82,6 +82,18 @@
       "credit": 11491.166,
       "battle_data": 105826.915,
       "core_dust": 20000.0
+    },
+    {
+      "level": 1001,
+      "credit": 12985.017,
+      "battle_data": 119584.414,
+      "core_dust": 22000
+    },
+    {
+      "level": 1201,
+      "credit": 14555.024,
+      "battle_data": 134043.257,
+      "core_dust": 24000
     }
   ],
   "stage_clear_resources": {

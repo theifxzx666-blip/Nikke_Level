@@ -1,6 +1,5 @@
 /* test_level_bounds.js — 等级边界回归（2026-12-07）
- * 背景：仿真 2000 组中 86 组被算到 1001 级以上（最高 +133 级），
- *       且 f_current 曾是 min="1"，填 150 会按 201 档算（高估 124.8%）。
+ * 国际服原表最后一行 1400 对应 1400 → 1401。
  * 跑法：node test_level_bounds.js
  */
 const assert = require("assert");
@@ -20,19 +19,20 @@ function t(name, fn) {
 
 console.log("=== test_level_bounds ===");
 
-t("常数对齐消耗表覆盖范围 200~1001", () => {
+t("常数对齐消耗表覆盖范围 200~1401", () => {
   assert.strictEqual(C.LEVEL_MIN, 200);
-  assert.strictEqual(C.LEVEL_MAX, 1001);
+  assert.strictEqual(C.LEVEL_MAX, 1401);
   assert.strictEqual(tiers[0].level, 201);
-  assert.strictEqual(tiers[tiers.length - 1].level, 801);
+  assert.strictEqual(tiers[tiers.length - 1].level, 1201);
 });
 
 t("150 → 200（原缺口：按 201 档虚算）", () => {
   assert.strictEqual(C.clampLevel(150, 474), 200);
 });
 
-t("1200 → 1001（原缺口：表外外推）", () => {
-  assert.strictEqual(C.clampLevel(1200, 474), 1001);
+t("国际服高等级及表外输入", () => {
+  assert.strictEqual(C.clampLevel(1200, 474), 1200);
+  assert.strictEqual(C.clampLevel(1500, 474), 1401);
 });
 
 t("合法值不动", () => {
@@ -50,16 +50,39 @@ t("负值 → 下限", () => {
   assert.strictEqual(C.clampLevel(-30, 474), 200);
 });
 
-t("1001 级仍在表内（取末档 801 档）", () => {
-  const c = C.costForLevel(model, 1001);
-  assert.strictEqual(c.credit, tiers[11].credit * 1000 * 0 + tiers[12].credit * 1000); // 末档
-  assert.strictEqual(c.core_dust, Number(tiers[12].core_dust));
+t("国际服跨档与末行", () => {
+  const snap = { upgrade_cost: model };
+  for (const [level, credit, battle_data, core_dust] of [
+    [1000,11491166,105826915,20000], [1001,12985017,119584414,22000],
+    [1200,12985017,119584414,22000], [1201,14555024,134043257,24000],
+    [1400,14555024,134043257,24000],
+  ]) {
+    const cost = { credit, battle_data, core_dust };
+    assert.deepStrictEqual(C.costForLevel(model, level), cost);
+    assert.strictEqual(C.affordableLevels(cost, snap, level), 1);
+    assert.strictEqual(C.affordableLevels({ ...cost, core_dust: core_dust - 1 }, snap, level), 0);
+  }
+  assert.strictEqual(C.costForLevels(snap, 1000, 202).core_dust, 4444000);
 });
 
-t("表外（1002）仍是外推——说明必须靠 clampLevel 拦，costForLevel 不会拦", () => {
-  const a = C.costForLevel(model, 1002);
-  const b = C.costForLevel(model, 1001);
-  assert.deepStrictEqual(a, b, "表外应回落到末档（同值），故需上游 clamp");
+t("桌面和移动端三个等级输入与核心一致", () => {
+  for (const file of ["index.html", "mobile.html"]) {
+    const html = fs.readFileSync(path.join(__dirname, file), "utf8");
+    for (const id of ["f_current", "f_target", "f_alternate"]) {
+      const input = html.match(new RegExp('id="' + id + '"[^>]*'))[0];
+      assert.ok(input.includes('min="200"') && input.includes('max="' + C.LEVEL_MAX + '"'), file + id);
+    }
+  }
+});
+
+t("超范围目标预览不外推", () => {
+  const app = fs.readFileSync(path.join(__dirname, "js/app.js"), "utf8");
+  const wrap = {};
+  const values = { f_current: "1400", f_target: "1600", f_alternate: "1500" };
+  require("vm").runInNewContext(app.slice(app.indexOf("function tierValueAt"), app.indexOf("/* ---------- 构建 snapshot")) + "renderCostPreview()", {
+    C, COST_TIERS: tiers, $: () => wrap, val: id => values[id], isMobileShell: () => false,
+  });
+  assert.ok(wrap.innerHTML.includes("1400 → 1401"));
 });
 
 t("301、474 级与原表精确到个位", () => {
@@ -79,11 +102,12 @@ t("自动预填后读回保留个位", () => {
 t("库存和单资源求解均遵守等级上限", () => {
   const snap = { upgrade_cost: model };
   const huge = { credit: 1e15, battle_data: 1e15, core_dust: 1e9 };
-  for (const start of [950, 1000, 1001]) {
-    assert.strictEqual(C.affordableLevels(huge, snap, start), 1001 - start);
+  for (const start of [200, 400, 950, 1000, 1001, 1201, 1400, 1401]) {
+    assert.strictEqual(C.affordableLevels(huge, snap, start), 1401 - start);
     for (const k of Object.keys(huge))
-      assert.strictEqual(C.affordableLevelsSingle(huge, snap, start, k), 1001 - start);
+      assert.strictEqual(C.affordableLevelsSingle(huge, snap, start, k), 1401 - start);
   }
+  assert.strictEqual(C.affordableLevels(huge, snap, 950, 0), 0);
   assert.strictEqual(C.affordableLevels(huge, snap, 950, 2), 2);
 });
 

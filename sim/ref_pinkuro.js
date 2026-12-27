@@ -6,15 +6,16 @@
 */
 'use strict';
 
+const { LEVEL_MAX } = require("../js/core.js");
 const RES = ['credit', 'battle_data', 'core_dust'];
 const HOURS = [24, 12, 8, 4, 2, 1];
 const FIXED_NAME = { '芯尘盒': 'core_dust', '信用点盒': 'credit', '战斗数据辑盒': 'battle_data' };
 
 /* 把本仓 tiers 转成对方的 [upper, creditK, expK, dust] 形式：
-   对方首行 upper = 我方第 2 档起点，末行固定 1001 */
+   对方首行 upper = 我方第 2 档起点，末行按本站可推算目标封顶 */
 function buildLevelCosts(tiers) {
   const rows = tiers.map((t, i) => {
-    const upper = i + 1 < tiers.length ? tiers[i + 1].level : 1001;
+    const upper = i + 1 < tiers.length ? tiers[i + 1].level : LEVEL_MAX;
     return [upper, t.credit, t.battle_data, Number(t.core_dust)];
   });
   return rows;

@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 
+const { LEVEL_MIN, LEVEL_MAX } = require('../js/core.js');
 const DATA = path.join(__dirname, '..', 'data');
 const readJSON = (f) => JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8'));
 
@@ -71,16 +72,16 @@ function makeCase(i, seed, opts) {
   const pick = (arr) => arr[Math.floor(rnd() * arr.length) % arr.length];
   const int = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
 
-  const level = int(200, 950);
+  const level = int(LEVEL_MIN, LEVEL_MAX - 1);
   const base = int(1, 800);
   const income = incomeOf(base);
 
   /* 裸资源：0 ~ 2.5 倍「100 级跨度」的成本，覆盖「赤贫」到「富裕」 */
   const span = (lv) => {
     let s = { credit: 0, battle_data: 0, core_dust: 0 };
-    for (let k = 0; k < 100; k++) {
+    for (let k = 0; k < 100 && lv + k < LEVEL_MAX; k++) {
       const t = COST_TIERS.reduce((acc, x) => (x.level <= lv + k ? x : acc), COST_TIERS[0]);
-      s.credit += t.credit * 1000; s.battle_data += t.battle_data * 1000; s.core_dust += Number(t.core_dust);
+      s.credit += Math.round(t.credit * 1000); s.battle_data += Math.round(t.battle_data * 1000); s.core_dust += Number(t.core_dust);
     }
     return s;
   };
