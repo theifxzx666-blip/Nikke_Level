@@ -1096,6 +1096,25 @@
       b.appendChild(el("div", np.maxLv < t.lv
         ? "现状不可达：全箱梭哈上限 <b>同步器 " + np.maxLv + "</b> 级，距目标还差 " + (t.lv - np.maxLv) + " 级。"
         : "现状不可达：请看下方资源缺口。", "sb-text"));
+      if (S.earliestTarget) {
+        var fast = el("details", "", "sb-plan");
+        fast.appendChild(el("summary", "最快达标 · 查看等待时间和开箱方案", "btn"));
+        fast.addEventListener("toggle", function () {
+          if (!fast.open || fast.children.length > 1) return;
+          var first = S.earliestTarget(snap, t.lv);
+          fast.appendChild(el("div", "按当前基地连续产出估算，保留现有库存至达标时开箱。不含歼灭、活动、月卡与推图收益。", "sb-text"));
+          if (!first) {
+            fast.appendChild(el("div", "当前时产和库存无法达标，请检查各项时产。", "sb-text"));
+            return;
+          }
+          var sec = first.seconds;
+          var duration = [Math.floor(sec / 86400) + "天", Math.floor(sec / 3600) % 24 + "小时",
+            Math.floor(sec / 60) % 60 + "分", sec % 60 + "秒"].filter(function (v) { return v[0] !== "0"; });
+          fast.appendChild(el("div", "预计等待 <b>" + (duration.join("") || "0秒") + "</b>，届时使用 " + first.plan.boxes_used + " 个自选箱", "sb-big"));
+          pushDetail(fast, first.plan);
+        });
+        b.appendChild(fast);
+      }
       pushGap(b, np, "现状");
 
       /* ③ 再谈开放日口径 */

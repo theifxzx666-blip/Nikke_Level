@@ -317,6 +317,36 @@
     return solveBoxPlan(future, projection.base, steps, future.income_per_hour);
   }
 
+  // 固定当前库存与时产，先找最早可行整数秒，再取同秒最少自选箱方案。
+  function earliestTarget(snapshot, target) {
+    var rate = snapshot.income_per_hour, base = snapshot.bare_resources;
+    var steps = Math.max(0, target - snapshot.current_sync_level);
+    var cost = C.costForLevels(snapshot, snapshot.current_sync_level, steps);
+    var lo = 0, hi = 0;
+    RESOURCES.forEach(function (r) {
+      if (rate[r] > 0) hi = Math.max(hi, Math.ceil(Math.ceil(cost[r] - base[r]) * 3600 / rate[r]) + 1);
+    });
+    function at(t) {
+      var balance = C.zeroRes();
+      RESOURCES.forEach(function (r) {
+        var yieldPerHour = Math.max(0, rate[r] || 0);
+        var raw = yieldPerHour * t / 3600;
+        balance[r] = base[r] + Math.floor(raw + raw * Number.EPSILON);
+      });
+      return solveBoxPlan(snapshot, balance, steps, rate);
+    }
+    if (!Number.isSafeInteger(hi)) return null;
+    var plan = at(hi);
+    if (!plan.feasible) return null;
+    while (lo < hi) {
+      var mid = lo + Math.floor((hi - lo) / 2);
+      var trial = at(mid);
+      if (trial.feasible) { hi = mid; plan = trial; }
+      else lo = mid + 1;
+    }
+    return { seconds: hi, plan: plan };
+  }
+
   function dailyWipeoutHours(snapshot) {
     return snapshot.daily_full === false ? 0 : Math.max(0, snapshot.daily_wipeout_count || 0) * (snapshot.wipeout_hours_each || 0);
   }
@@ -552,6 +582,7 @@
     monthlyCardBoxCount: monthlyCardBoxCount,
     applyKeepOneBox: applyKeepOneBox,
     planForTarget: planForTarget,
+    earliestTarget: earliestTarget,
     scenarioF: scenarioF,
     naturalToTarget: naturalToTarget,
     evaluate: evaluate,

@@ -67,27 +67,6 @@ console.log({checked,atCap,belowBound});
 const rates = [57260,570220,88.18];
 const totals = [7441016,67170726,13000];
 const wait = deficits => Math.max(0,...deficits.map((n,i) => n / rates[i]));
-// 离线候选方案：保持箱量与时产不变，查找最早可达的整数秒，同秒沿用最少自选箱。
-// 上界由完全不开箱的自然产出给出。仅用于三项时产均为正的本组样本。
-function earliest(s, gap) {
-  let lo = 0, hi = Math.ceil(wait(gap)*3600);
-  function at(t) {
-    const bare_resources = {};
-    keys.forEach((k,i) => {
-      const accrued = Math.floor(Math.round(rates[i]*100)*t/360000);
-      bare_resources[k] = s.bare_resources[k]+accrued;
-    });
-    return S.planForTarget({...s,bare_resources},475,'now');
-  }
-  while (lo < hi) {
-    const mid = Math.floor((lo+hi)/2);
-    if (at(mid).feasible) hi = mid;
-    else lo = mid+1;
-  }
-  const plan = at(lo);
-  assert.ok(plan.feasible);
-  return { seconds:lo, used:plan.boxes_used };
-}
 let feasible = 0, unreachable = 0, slower = 0, worstHours = 0, worst;
 const qty = [0,1,2];
 for (const pref of ['auto','battle','dust']) for (const a of qty) for (const g of qty) for (const h of qty) {
@@ -131,7 +110,10 @@ for (const pref of ['auto','battle','dust']) for (const a of qty) for (const g o
         assert.equal(p.feasible,fastest===0);
         if (p.feasible) { feasible++; assert.equal(p.boxes_used,least); continue; }
         unreachable++;
-        assert.deepEqual(earliest(s,gap),{seconds,used:fewest});
+        const first = S.earliestTarget(s,475);
+        assert.equal(first.seconds,seconds);
+        assert.equal(first.plan.boxes_used,fewest);
+        assert.ok(first.plan.feasible);
         const actual = wait(keys.map(k=>p.remaining_shortage[k]));
         assert.ok(actual >= fastest-1e-9);
         if (actual > fastest+1e-9) slower++;
