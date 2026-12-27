@@ -562,6 +562,11 @@
       if (resFs && wipe) {
         var wg = el('div', 'grid g3 v3-wipe');
         wg.appendChild(wipe);
+        var room = labelOf('f_simulation'), policy = labelOf('f_box_policy');
+        wg.appendChild(room);
+        wg.appendChild(policy);
+        attachInfo(room, '模拟室每日扫荡', '默认扫完 5-C，普通日 18 个战斗数据辑盒（1H），国服周六、周日及 2026/12/30 至 2027/01/05 为 36 个，重叠不翻倍。数据日视为已领，次日起计入最快达标和开放日库存。', resFs);
+        attachInfo(policy, '开箱策略', '挑战者箱固定给 88,458 战斗数据辑或 16 芯尘。优先用它补缺口，保留会随基地成长的小时箱。最少自选箱沿用原规则。', resFs);
         resFs.appendChild(wg);
         attachInfo(wipe, '每日一举歼灭次数',
           '填<b>每天一共打几次</b>，<b>包含每日免费的那 1 次</b>。' +

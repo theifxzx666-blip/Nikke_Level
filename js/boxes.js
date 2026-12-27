@@ -446,6 +446,30 @@
     var piles = makePiles(snapshot.selectable_boxes || []), groups = fixedGroups(snapshot.fixed_boxes);
     var hours = hoursOfFixed(groups);
     var selectable = unsafe ? [] : allocate(piles, gaps, hours, inc, snapshot.challenger_pref, chalForceIdx);
+    // 保留已验证可行的挑战者分向，再用剩余定量箱填补裸资源缺口。
+    // 先扣定量奖励，小时箱只对余缺重新求解，不把会随基地增长的箱子预先当成余额。
+    if (!unsafe && snapshot.box_policy === "fixed_first" && piles.length && isChallenger(piles[0].box)) {
+      var fixedValue = collect(piles, selectable).units;
+      var start = 0;
+      while (start < piles.length && isChallenger(piles[start].box)) {
+        var row = selectable[start];
+        var directions = challengerOptions(piles[start].box, snapshot.challenger_pref, chalForceIdx);
+        directions.slice().sort(function (a, b) {
+          return Number(rewardKey(b) === "core_dust") - Number(rewardKey(a) === "core_dust");
+        }).forEach(function (opt) {
+          var r = rewardKey(opt), value = opt.rewards[r];
+          var add = Math.min(row.keep, Math.ceil((gaps[r] - fixedValue[r] - EPS) / value));
+          if (!(add > 0)) return;
+          row.choices[opt.label] = (row.choices[opt.label] || 0) + add;
+          row.used += add;
+          row.keep -= add;
+          fixedValue[r] += add * value;
+        });
+        start++;
+      }
+      selectable = selectable.slice(0, start).concat(allocate(piles.slice(start), gaps, hours, inc,
+        snapshot.challenger_pref, chalForceIdx, fixedValue));
+    }
     var contrib = collect(piles, selectable);
     var fixed = fillFixed(groups, gaps, inc, contrib.hours, contrib.units);
     var plan = finish(piles, selectable, fixed.used, fixedBoxResources(snapshot, inc), gaps, needed, inc, targetSteps);

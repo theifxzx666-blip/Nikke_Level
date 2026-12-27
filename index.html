@@ -104,6 +104,8 @@
       </div>
       <div class="grid g3">
         <label>每日一举歼灭次数<input type="number" id="f_wipeouts" min="0" step="1" value="1"></label>
+        <label>模拟室每日扫荡<select id="f_simulation"><option value="cn">国服 · 周末及活动双倍</option><option value="normal">普通 · 每天 18 盒</option><option value="off">不计入</option></select></label>
+        <label>开箱策略<select id="f_box_policy"><option value="fixed_first">挑战者宝箱优先</option><option value="fewest">最少自选箱</option></select></label>
         <label>每次等价小时数<input type="number" id="f_wipeout_hours" min="0" step="0.5" value="2"></label>
         <label>今天已完成歼灭次数<input type="number" id="f_completed" min="0" step="1" value="1"></label>
       </div>
@@ -204,7 +206,7 @@
         <label>挑战者箱资源选择<select id="f_challenger_pref"><option value="auto">自动择优</option><option value="battle">战斗数据辑优先</option><option value="dust">芯尘优先</option></select></label>
         <label>月卡自动计入<select id="f_monthly_card"><option>否</option><option>是</option></select></label>
       </div>
-      <p class="hint" id="challengerNote">挑战者成长宝箱为固定数值（units）奖励，不随基地等级变化；默认「自动择优」按当前目标与库存挑更划算的一项，两项等价时优先芯尘（红球每小时产出最少，长期最稀缺）。</p>
+      <p class="hint" id="challengerNote">默认优先使用固定数值的挑战者箱，经验和芯尘可拆分选择。手动指定方向后只补该项，已有资源足够时保留。小时箱随基地成长，优先留到以后。</p>
       <p class="hint">月卡每日到账 1 个「30天成长补给箱」，按「数据日期 → 新主线开放日」的天数自动并入开放日箱量。</p>
       <div class="grid g2">
         <label>保留箱（每种留 1 个）<select id="f_keep_one_box"><option>否</option><option>是</option></select></label>
@@ -239,15 +241,15 @@
 <script src="js/core.js?v=20261227b"></script>
 <script src="js/events.js?v=20261201a"></script>
 <script src="js/outpost.js?v=20261124a"></script>
-<script src="js/boxes.js?v=20261201a"></script>
-<script src="js/scenarios.js?v=20261227d"></script>
+<script src="js/boxes.js?v=20261227e"></script>
+<script src="js/scenarios.js?v=20261227e"></script>
 <script src="assets/js/vendor/lz-string.min.js?v=20260923b"></script>
 <script src="assets/js/vendor/qrcode.min.js?v=20260923b"></script>
-<script src="js/app.js?v=20261227d"></script>
+<script src="js/app.js?v=20261227e"></script>
 <script src="assets/js/supabase.min.js?v=20260920e"></script>
 <script src="js/sync.js?v=20261120f"></script>
 <!-- 顶层功能切换由 js/shell.js 从 tools.json 动态接管（禁止在此硬编码工具清单） -->
 <script src="js/shell.js?v=20261009b"></script>
-<script src="js/v16.js?v=20261227b"></script>
+<script src="js/v16.js?v=20261227e"></script>
 </body>
 </html>

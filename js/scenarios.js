@@ -220,6 +220,10 @@
           high = mid - 1;
         }
       }
+      // 固定箱已经够到最高级时，仍需重建优先使用定量箱的明细。
+      if (!result.selectable && steps && snapshot.box_policy === "fixed_first") {
+        result.selectable = solveBoxPlan(boxSnapshot, base, steps, income);
+      }
     }
     return result;
   }
@@ -230,6 +234,35 @@
   }
 
   /* 开放日当天的快照：裸资源按等待期自然积累（当前收益 + 每日歼灭），收益切换到新基地收益 */
+  // 国服普通模拟室 1-A 至 5-C：道具 9120001 共 18 个。只计数据日次日起的完整游戏日。
+  // 制作组笔记第 12 期 https://www.taptap.cn/moment/885177901660504078
+  function simulationCount(snapshot, days) {
+    var mode = snapshot.simulation_room;
+    if (!days || days < 0 || !snapshot.recorded_at || (mode !== "cn" && mode !== "normal")) return 0;
+    if (mode === "normal") return 18 * days;
+    var start = new Date(snapshot.recorded_at);
+    var first = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate() + 1) / 86400000;
+    var weeks = Math.floor(days / 7);
+    var doubleDays = 2 * weeks;
+    function weekend(day) { return (day + 4) % 7 === 0 || (day + 4) % 7 === 6; }
+    for (var d = first + 7 * weeks; d < first + days; d++) if (weekend(d)) doubleDays++;
+    // 跨年活动只增补工作日，避免周末叠到四倍。
+    var last = Math.min(first + days - 1, Date.UTC(2027, 0, 5) / 86400000);
+    for (var day = Math.max(first, Date.UTC(2026, 11, 30) / 86400000); day <= last; day++) {
+      if (!weekend(day)) doubleDays++;
+    }
+    return 18 * (days + doubleDays);
+  }
+
+  function withSimulation(snapshot, days) {
+    var count = simulationCount(snapshot, days);
+    if (!count) return snapshot;
+    var fixed = Object.assign({}, snapshot.fixed_boxes);
+    var boxes = fixed["战斗数据辑盒"] = Object.assign({}, fixed["战斗数据辑盒"]);
+    boxes[1] = (Number(boxes[1]) || 0) + count;
+    return Object.assign({}, snapshot, { fixed_boxes: fixed, simulation_boxes: count });
+  }
+
   function futureSnapshot(snapshot) {
     var openAt = new Date(snapshot.main_story_open_at.getTime());
     var start = new Date(snapshot.recorded_at.getTime());
@@ -255,7 +288,7 @@
     var mcCount = monthlyCardBoxCount(snapshot, days);
     if (mcCount > 0) addMonthlyCardBoxes(future, mcCount);
     future.monthly_card_boxes = mcCount;
-    return future;
+    return withSimulation(future, days);
   }
 
   function openingDay(snapshot, stageClear) {
@@ -317,7 +350,7 @@
     return solveBoxPlan(future, projection.base, steps, future.income_per_hour);
   }
 
-  // 固定当前库存与时产，先找最早可行整数秒，再取同秒最少自选箱方案。
+  // 当前时产与模拟室箱累计单调不减，求最早可行整数秒。
   function earliestTarget(snapshot, target) {
     var rate = snapshot.income_per_hour, base = snapshot.bare_resources;
     var steps = Math.max(0, target - snapshot.current_sync_level);
@@ -333,7 +366,7 @@
         var raw = yieldPerHour * t / 3600;
         balance[r] = base[r] + Math.floor(raw + raw * Number.EPSILON);
       });
-      return solveBoxPlan(snapshot, balance, steps, rate);
+      return solveBoxPlan(withSimulation(snapshot, Math.floor(t / 86400)), balance, steps, rate);
     }
     if (!Number.isSafeInteger(hi)) return null;
     var plan = at(hi);
@@ -344,7 +377,7 @@
       if (trial.feasible) { hi = mid; plan = trial; }
       else lo = mid + 1;
     }
-    return { seconds: hi, plan: plan };
+    return { seconds: hi, plan: plan, simulation_boxes: simulationCount(snapshot, Math.floor(hi / 86400)) };
   }
 
   function dailyWipeoutHours(snapshot) {
@@ -583,6 +616,7 @@
     applyKeepOneBox: applyKeepOneBox,
     planForTarget: planForTarget,
     earliestTarget: earliestTarget,
+    simulationCount: simulationCount,
     scenarioF: scenarioF,
     naturalToTarget: naturalToTarget,
     evaluate: evaluate,

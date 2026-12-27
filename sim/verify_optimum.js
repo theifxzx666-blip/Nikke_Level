@@ -52,6 +52,9 @@ for (let i = 0; i < 2000; i++) {
   const s = makeCase(i,20261207).snapshot;
   const lv = S.immediateLevels(s,true,true).level;
   const plan = S.planForTarget(s,lv,'now');
+  const priority = {...s,box_policy:'fixed_first'};
+  assert.equal(S.immediateLevels(priority,true,true).level,lv,'优先定量箱不能降级 #'+i);
+  assert.ok(S.planForTarget(priority,lv,'now').feasible,'优先定量箱重放 #'+i);
   const expected = minimum(s,lv);
   assert.ok(lv <= 1401 && Number.isFinite(expected) && plan.feasible, '不可达 #'+i);
   assert.equal(plan.boxes_used,expected,'自选箱数量 #'+i);

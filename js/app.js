@@ -136,6 +136,7 @@
       recorded: todayISO(), current: "489", target: "501", alternate: "521",
       normal_stage: "", hard_stage: "", base: "518", tactics: "是",
       credit_rate: "59860/h", battle_rate: "600440/h", dust_rate: "91.95/h",
+      simulation_room: "cn", box_policy: "fixed_first",
       wipeouts: "1", wipeout_hours: "2", completed: "1", daily_full: "是", reset_time: "04:00",
       future_open: "", future_normal_stage: "", future_hard_stage: "", future_base: "535",
       future_credit: "61110/h", future_battle: "614880/h", future_dust: "102.41/h",
@@ -183,6 +184,7 @@
     f.recorded = val("f_recorded"); f.current = val("f_current"); f.target = val("f_target"); f.alternate = val("f_alternate");
     f.normal_stage = val("f_normal_stage"); f.hard_stage = val("f_hard_stage"); f.progress_fix = val("f_progress_fix"); f.base = val("f_base"); f.tactics = val("f_tactics");
     f.credit_rate = val("f_credit_rate"); f.battle_rate = val("f_battle_rate"); f.dust_rate = val("f_dust_rate");
+    f.simulation_room = val("f_simulation"); f.box_policy = val("f_box_policy");
     f.wipeouts = val("f_wipeouts"); f.wipeout_hours = val("f_wipeout_hours"); f.completed = val("f_completed");
     f.daily_full = val("f_daily_full"); f.reset_time = val("f_reset_time");
     f.future_open = val("f_future_open"); f.future_normal_stage = val("f_future_normal_stage"); f.future_hard_stage = val("f_future_hard_stage");
@@ -375,6 +377,7 @@
     setVal("f_collected_before", f.collected_before || "是");
     setVal("f_base", f.base); setVal("f_tactics", f.tactics); setVal("f_progress_fix", f.progress_fix || "");
     setVal("f_credit_rate", f.credit_rate); setVal("f_battle_rate", f.battle_rate); setVal("f_dust_rate", f.dust_rate);
+    setVal("f_simulation", f.simulation_room || "cn"); setVal("f_box_policy", f.box_policy || "fixed_first");
     setVal("f_wipeouts", f.wipeouts); setVal("f_wipeout_hours", f.wipeout_hours); setVal("f_completed", f.completed);
     setVal("f_daily_full", f.daily_full); setVal("f_reset_time", f.reset_time);
     setVal("f_future_open", f.future_open); setVal("f_future_base", f.future_base);
@@ -887,6 +890,7 @@
       future_income_per_hour: futureIncome,
       main_story_open_at: openDate,
       bare_resources: { credit: C.num(f.bare_credit, 0), battle_data: C.num(f.bare_battle, 0), core_dust: C.num(f.bare_dust, 0) },
+      simulation_room: f.simulation_room, box_policy: f.box_policy,
       daily_wipeout_count: parseInt(f.wipeouts, 10) || 0,
       wipeout_hours_each: parseFloat(f.wipeout_hours) || 0,
       completed_wipeouts_today: parseInt(f.completed, 10) || 0,
@@ -1102,7 +1106,7 @@
         fast.addEventListener("toggle", function () {
           if (!fast.open || fast.children.length > 1) return;
           var first = S.earliestTarget(snap, t.lv);
-          fast.appendChild(el("div", "按当前基地连续产出估算，保留现有库存至达标时开箱。不含歼灭、活动、月卡与推图收益。", "sb-text"));
+          fast.appendChild(el("div", "按当前基地连续产出和模拟室设置估算，达标时开箱。不含歼灭、其他活动、月卡与推图收益。", "sb-text"));
           if (!first) {
             fast.appendChild(el("div", "当前时产和库存无法达标，请检查各项时产。", "sb-text"));
             return;
@@ -1111,6 +1115,7 @@
           var duration = [Math.floor(sec / 86400) + "天", Math.floor(sec / 3600) % 24 + "小时",
             Math.floor(sec / 60) % 60 + "分", sec % 60 + "秒"].filter(function (v) { return v[0] !== "0"; });
           fast.appendChild(el("div", "预计等待 <b>" + (duration.join("") || "0秒") + "</b>，届时使用 " + first.plan.boxes_used + " 个自选箱", "sb-big"));
+          if (first.simulation_boxes) fast.appendChild(el("div", "等待期间新增模拟室战斗数据辑盒（1H） " + fmtInt(first.simulation_boxes) + " 个，已计入下方可用库存。", "sb-text"));
           pushDetail(fast, first.plan);
         });
         b.appendChild(fast);
@@ -1215,6 +1220,16 @@
 
     // 0. 活动收益（有活动时才出现）
     renderEventSection(box, result, snap);
+
+    if (snap.simulation_room && snap.simulation_room !== "off") {
+      var isCN = snap.simulation_room === "cn";
+      var room = extraCard(box, "每日奖励 · 模拟室扫荡", "扫完 5-C 的累计奖励。按箱入库，开箱时按对应基地收益折算，不计入不开箱的自然升级。");
+      var future = result.future_main_story.projected_snapshot;
+      var roomRows = [["数据日次日", S.simulationCount(snap, 1)], ["未来 7 天", S.simulationCount(snap, 7)]];
+      if (future) roomRows.push(["至新主线开放日", future.simulation_boxes || 0]);
+      room.appendChild(table(["领取区间", "战斗数据辑盒（1H）"], roomRows));
+      room.appendChild(el("p", isCN ? "国服普通日 18 盒，周末及 2026/12/30 至 2027/01/05 每天 36 盒，重叠只算一次。" : "每天 18 盒，不计双倍。", "caption"));
+    }
 
     // 1. 自然升级到 N（不开箱）
     var nb = result.no_box;
