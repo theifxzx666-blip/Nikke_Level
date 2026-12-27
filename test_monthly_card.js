@@ -77,6 +77,15 @@ Promise.all([
   O.loadIncomeTable(),
   fetch("data/event_templates.json").then((r) => r.json()).then((j) => EV.setTemplates(j)),
 ]).then(() => {
+  for (const full of [false, true]) {
+    const snapshot = makeSnapshot({
+      daily_full: full, bare_resources: C.zeroRes(),
+      main_story_open_at: new Date("2026-10-15T00:00:00"),
+      upgrade_cost: { per_level: { credit: 57240 * 24, battle_data: 0, core_dust: 0 } },
+    });
+    chk("开放日歼灭开关 " + full, S.futureSnapshot(snapshot).bare_resources.credit, 57240 * (full ? 30 : 24));
+    chk("自然升级歼灭开关 " + full, S.naturalToTarget(snapshot, 475).days, full ? 0.8 : 1);
+  }
   console.log("--- 1) 计数函数 monthlyCardBoxCount ---");
   chk("未开启 → 0", S.monthlyCardBoxCount(makeSnapshot(), 63), 0);
   chk("开关为 false → 0", S.monthlyCardBoxCount(makeSnapshot({ monthly_card: false }), 63), 0);

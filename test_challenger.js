@@ -132,7 +132,7 @@ cases.forEach(function (c) {
 /* ============ 2) 强制偏好只限制开箱选项，不强制消耗 ============ */
 head("2) 强制偏好：能补缺才用箱，否则保留");
 const critCases = [
-  [500, "battle_data", 67170],
+  [500, "battle_data", 67170726 - 67170726 * 0.999],
   [500, "core_dust", 13],
   [250, "core_dust", 10],
 ];

@@ -216,7 +216,7 @@
     var openAt = new Date(snapshot.main_story_open_at.getTime());
     var start = new Date(snapshot.recorded_at.getTime());
     var natural = C.incomeBetween(snapshot, start, openAt);
-    var wipeoutHours = snapshot.daily_wipeout_count * snapshot.wipeout_hours_each;
+    var wipeoutHours = dailyWipeoutHours(snapshot);
     /* R62（2026-10-26）口径统一：歼灭次数与月卡箱都只能按「完整过去的天数」计
        —— 7.5 天只做得了 7 天的歼灭、只领得到 7 天的月卡箱。
        此处原为 Math.round（7.5→8），与 scenarioPlans 里 floor(daysF) 的同一指标相差 1 次歼灭，
@@ -299,12 +299,16 @@
     return solveBoxPlan(future, projection.base, steps, future.income_per_hour);
   }
 
+  function dailyWipeoutHours(snapshot) {
+    return snapshot.daily_full === false ? 0 : Math.max(0, snapshot.daily_wipeout_count || 0) * (snapshot.wipeout_hours_each || 0);
+  }
+
   function effectiveRate(snapshot, when) {
     var source = snapshot.income_per_hour;
     if (snapshot.main_story_open_at && when >= snapshot.main_story_open_at) {
       source = snapshot.future_income_per_hour || source;
     }
-    var factor = 1.0 + (snapshot.daily_wipeout_count * snapshot.wipeout_hours_each / 24.0);
+    var factor = 1.0 + (dailyWipeoutHours(snapshot) / 24.0);
     return { credit: (source.credit || 0.0) * factor, battle_data: (source.battle_data || 0.0) * factor, core_dust: (source.core_dust || 0.0) * factor };
   }
 

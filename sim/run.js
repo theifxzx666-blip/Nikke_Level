@@ -60,7 +60,7 @@ for (let i = 0; i < N; i++) {
   /* 单调性 + 最大化探针：我方在 [M-2, M+3] 上的可行性 */
   const steps = Math.max(0, M - cur);
   const flags = [];
-  for (let k = Math.max(1, steps - 2); k <= steps + 3; k++) {
+  for (let k = Math.max(1, steps - 2); k <= steps + 3 && cur + k <= C.LEVEL_MAX; k++) {
     const need = C.costForLevels(snapshot, cur, k);
     const plan = B.optimizeSelectableForTarget(snapshot, snapshot.bare_resources, k, snapshot.income_per_hour);
     flags.push({ k, ok: !!plan.feasible });

@@ -114,7 +114,7 @@
   }
 
   function affordableLevels(resources, snapshot, startLevel, limit) {
-    limit = limit || 1000;
+    limit = Math.min(limit || 1000, LEVEL_MAX - startLevel);
     var balance = { credit: resources.credit || 0, battle_data: resources.battle_data || 0, core_dust: resources.core_dust || 0 };
     var levels = 0;
     while (levels < limit) {
@@ -127,7 +127,7 @@
   }
 
   function affordableLevelsSingle(resources, snapshot, startLevel, resource, limit) {
-    limit = limit || 1000;
+    limit = Math.min(limit || 1000, LEVEL_MAX - startLevel);
     var balance = resources[resource] || 0.0;
     var levels = 0;
     while (levels < limit) {

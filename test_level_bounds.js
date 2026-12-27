@@ -62,16 +62,29 @@ t("表外（1002）仍是外推——说明必须靠 clampLevel 拦，costForLev
   assert.deepStrictEqual(a, b, "表外应回落到末档（同值），故需上游 clamp");
 });
 
-t("端到端：越界库存不会算出 >1001", () => {
-  const snap = {
-    current_sync_level: C.clampLevel(950, 474),
-    upgrade_cost: model,
-  };
+t("301、474 级与原表精确到个位", () => {
+  assert.deepStrictEqual(C.costForLevel(model, 301), { credit: 3809800, battle_data: 50478800, core_dust: 10000 });
+  assert.deepStrictEqual(C.costForLevel(model, 474), { credit: 7441016, battle_data: 67170726, core_dust: 13000 });
+});
+
+t("自动预填后读回保留个位", () => {
+  const app = fs.readFileSync(path.join(__dirname, "js/app.js"), "utf8");
+  const fmt = require("vm").runInNewContext("(" + app.match(/function fmtK\(v\) \{[^}]+\}/)[0] + ")");
+  for (const row of tiers) for (const k of ["credit", "battle_data"]) {
+    const units = Math.round(row[k] * 1000);
+    assert.strictEqual(C.num(fmt(units)), units);
+  }
+});
+
+t("库存和单资源求解均遵守等级上限", () => {
+  const snap = { upgrade_cost: model };
   const huge = { credit: 1e15, battle_data: 1e15, core_dust: 1e9 };
-  const steps = C.affordableLevels(huge, snap, snap.current_sync_level, 2000);
-  const lv = snap.current_sync_level + steps;            // 未截断的真实可达
-  assert.ok(lv > 1001, "构造条件应能越过 1001（否则本用例无意义）");
-  assert.strictEqual(Math.min(lv, C.LEVEL_MAX), 1001, "展示层必须截到 1001");
+  for (const start of [950, 1000, 1001]) {
+    assert.strictEqual(C.affordableLevels(huge, snap, start), 1001 - start);
+    for (const k of Object.keys(huge))
+      assert.strictEqual(C.affordableLevelsSingle(huge, snap, start, k), 1001 - start);
+  }
+  assert.strictEqual(C.affordableLevels(huge, snap, 950, 2), 2);
 });
 
 console.log(`\n结果：PASS ${pass} / FAIL ${fail}`);

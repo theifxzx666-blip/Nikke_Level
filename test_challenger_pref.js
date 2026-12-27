@@ -247,10 +247,10 @@ function replay(s, p, label) {
 
 {
   const s = snap({ current_sync_level: 474, income_per_hour: res(57240, 570180, 88),
-    upgrade_cost: require("./data/level_cost_table.json"), bare_resources: res(6925840, 67170000, 12984),
+    upgrade_cost: require("./data/level_cost_table.json"), bare_resources: res(6925856, 67170726, 12984),
     selectable_boxes: [ark(2), growth(1), challenger(3)] });
   const p = solve(s);
-  eq(p.needed, res(7441000, 67170000, 13000), "474→475 真实成本");
+  eq(p.needed, res(7441016, 67170726, 13000), "474→475 真实成本");
   eq(p.selectable.map(row => [row.used, row.keep, row.choices]), [
     [1, 2, { 芯尘: 1 }], [0, 2, {}], [1, 0, { 信用点: 1 }],
   ], "474→475 只开一挑战者芯尘和一30天信用点");
@@ -268,7 +268,7 @@ function replay(s, p, label) {
   eq(forced.selectable[1].choices, { 芯尘: 1 }, "显式 force=0 由方舟补芯尘");
   replay(s, forced, "显式 force=0");
 
-  s.bare_resources = res(5723800, 66029640, 13000);
+  s.bare_resources = res(5723816, 66030366, 13000);
   for (const n of [2, 100, 101]) {
     s.selectable_boxes = [ark(n), growth(1), challenger(0)];
     const q = solve(s);

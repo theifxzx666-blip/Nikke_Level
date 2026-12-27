@@ -718,7 +718,7 @@
   }
 
   /* ---------- 升级消耗联动（当前等级 -> 预填 + 梯度预览） ---------- */
-  function fmtK(v) { return (Math.round(v / 1000)) + "K"; }
+  function fmtK(v) { return (Math.round(v) / 1000) + "K"; }
   function tierValueAt(tiers, level) {
     if (!tiers || !tiers.length) return null;
     var chosen = tiers[0];
@@ -2073,7 +2073,7 @@
           chs.forEach(function (ch) { fmap[ch] = O.stagesInChapter(ch, mode); });
         });
         // 阶梯消耗表（带版本参数，避开 Pages/浏览器缓存导致档位表不生效）
-        return fetch("data/level_cost_table.json?v=20260917b").then(function (r) { return r.json(); }).then(function (d) {
+        return fetch("data/level_cost_table.json?v=3").then(function (r) { return r.json(); }).then(function (d) {
           if (d && d.kind === "tiered_per_level") COST_TIERS = d.tiers || [];
         }).catch(function () { COST_TIERS = []; });
       })

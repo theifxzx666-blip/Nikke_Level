@@ -1,9 +1,9 @@
 {
-  "version": 2,
-  "source": "user_excel_屯箱子计算器",
+  "version": 3,
+  "source": "CharacterLevelTable (CN 152025 / 152837)",
   "kind": "tiered_per_level",
   "unit": "credit/battle_data 单位 K（×1000 后为每级实值）；core_dust 单位 个",
-  "tier_source_note": "301-750 共 9 档取自用户 Excel 计算器（原表按 K 取整，与权威表偏差均 < 0.03%）；201/251/751/801 四档于 2026-09-17 补齐，取自 Prydwen level-requirements 权威分档表",
+  "tier_source_note": "同步器按当前等级查档，200 级沿用首档。两份国服表逐级一致，国际服参考 Prydwen 分档。",
   "tiers": [
     {
       "level": 201,
@@ -19,56 +19,56 @@
     },
     {
       "level": 301,
-      "credit": 3809.0,
-      "battle_data": 50478.0,
+      "credit": 3809.8,
+      "battle_data": 50478.8,
       "core_dust": 10000.0
     },
     {
       "level": 351,
-      "credit": 4762.0,
-      "battle_data": 56536.0,
+      "credit": 4762.25,
+      "battle_data": 56536.256,
       "core_dust": 11000.0
     },
     {
       "level": 401,
-      "credit": 5952.0,
-      "battle_data": 61624.0,
+      "credit": 5952.813,
+      "battle_data": 61624.519,
       "core_dust": 12000.0
     },
     {
       "level": 451,
-      "credit": 7441.0,
-      "battle_data": 67170.0,
+      "credit": 7441.016,
+      "battle_data": 67170.726,
       "core_dust": 13000.0
     },
     {
       "level": 501,
-      "credit": 8185.0,
-      "battle_data": 72544.0,
+      "credit": 8185.117,
+      "battle_data": 72544.384,
       "core_dust": 14000.0
     },
     {
       "level": 551,
-      "credit": 9003.0,
-      "battle_data": 78347.0,
+      "credit": 9003.629,
+      "battle_data": 78347.935,
       "core_dust": 15000.0
     },
     {
       "level": 601,
-      "credit": 9453.0,
-      "battle_data": 83832.0,
+      "credit": 9453.81,
+      "battle_data": 83832.29,
       "core_dust": 16000.0
     },
     {
       "level": 651,
-      "credit": 9926.0,
-      "battle_data": 89700.0,
+      "credit": 9926.501,
+      "battle_data": 89700.55,
       "core_dust": 17000.0
     },
     {
       "level": 701,
-      "credit": 10422.0,
-      "battle_data": 95082.0,
+      "credit": 10422.826,
+      "battle_data": 95082.583,
       "core_dust": 18000.0
     },
     {
