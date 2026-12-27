@@ -984,17 +984,16 @@
      口径与旧「三资源配平诊断」的区别：
        - 旧口径：把**全部自选箱都给同一项**，衡量「单项资源上限」→ 三项会同时报缺，纯乐观上限；
        - 新口径：直接读取求解器在**目标等级**下的最终分配，
-         给出「目标累计消耗 / 智能配平可用 / 缺口 / 折合 1H 箱」——这是真正要补的量。
+         给出「目标累计消耗 / 智能配平可用 / 缺口 / 折合 1H 箱」——按本次分配计算，不保证等待时间最短。
      可达时这张表全是 0，属噪音，故不再渲染（2026-11-20 用户要求移除）。 */
-  function gapTable(plan, income) {
+  function gapTable(plan) {
     var need = (plan && plan.needed) || {};
     var sh = (plan && plan.remaining_shortage) || {};
     var rows = C.RESOURCES.map(function (r) {
       var n = need[r] || 0;
       var miss = sh[r] || 0;
       var avail = Math.max(0, n - miss);
-      var per1h = (income || {})[r] || 0;
-      var cnt = (miss > 1e-6 && per1h > 0) ? Math.ceil(miss / per1h - 1e-9) : 0;
+      var cnt = plan.extra_hour_boxes && plan.extra_hour_boxes[r];
       return [
         C.RESOURCE_LABELS[r],
         fmtNum(n),
@@ -1056,8 +1055,6 @@
       { lv: snap.alternate_target_level, name: "后续追求目标等级" }
     ];
     var futureAvail = result.future_main_story.available;
-    var incNow = snap.income_per_hour;
-    var incFut = snap.future_income_per_hour || snap.income_per_hour;
     var futDate = result.future_main_story.open_at ? localDateStr(result.future_main_story.open_at) : "";
 
     function pushDetail(b, plan) {
@@ -1067,11 +1064,11 @@
       if (hasFixed) b.appendChild(fixedPlanTable(plan.fixed_used));
       if (hasSelectable) b.appendChild(selectableBoxTable(plan.selectable));
     }
-    function pushGap(b, p, income, label) {
-      b.appendChild(el("div", "智能配平后的资源缺口", "sb-plan"));
-      b.appendChild(gapTable(p.target, income));
+    function pushGap(b, p, label) {
+      b.appendChild(el("div", "智能配平后的资源缺口（按本方案补箱）", "sb-plan"));
+      b.appendChild(gapTable(p.target));
       if (p.best) {
-        b.appendChild(el("div", label + "最优均衡开箱（最多到 同步器 " + p.maxLv + " 级）", "sb-big"));
+        b.appendChild(el("div", label + "最高等级开箱方案（同步器 " + p.maxLv + " 级）", "sb-big"));
         pushDetail(b, p.best);
       }
     }
@@ -1099,7 +1096,7 @@
       b.appendChild(el("div", np.maxLv < t.lv
         ? "现状不可达：全箱梭哈上限 <b>同步器 " + np.maxLv + "</b> 级，距目标还差 " + (t.lv - np.maxLv) + " 级。"
         : "现状不可达：请看下方资源缺口。", "sb-text"));
-      pushGap(b, np, incNow, "现状");
+      pushGap(b, np, "现状");
 
       /* ③ 再谈开放日口径 */
       if (futureAvail) {
@@ -1110,7 +1107,7 @@
         } else {
           b.appendChild(el("div", "开放日（" + futDate + "）也不可达：" + (fp.maxLv < t.lv
             ? "上限 <b>同步器 " + fp.maxLv + "</b> 级。" : "请看下方资源缺口。"), "sb-text"));
-          pushGap(b, fp, incFut, "开放日");
+          pushGap(b, fp, "开放日");
         }
       }
       wrap.appendChild(b);

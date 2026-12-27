@@ -20,14 +20,14 @@ class Element {
   get html() { return (this.innerHTML || "") + this.children.map(child => child.html).join(""); }
 }
 
-function loadApp(planForTarget) {
+function loadApp(planForTarget, core = { RESOURCES: [] }) {
   const calls = [], alerts = [], current = new Element();
   const document = {
     readyState: "loading", addEventListener() {}, createElement: () => new Element(), querySelector: () => null,
     getElementById: id => id === "f_current" ? current : null,
   };
   const context = {
-    window: { NikkeCore: { RESOURCES: [] }, NikkeScenarios: { planForTarget(...args) {
+    window: { NikkeCore: core, NikkeScenarios: { planForTarget(...args) {
       calls.push(args.slice(1));
       return planForTarget(...args);
     } }, NikkeBoxes: {} },
@@ -93,4 +93,24 @@ test("空等级、零及非整数在构建快照前被阻止", () => {
     assert.equal(app.current.focused, true);
   }
   assert.equal(app.alerts.length, 3);
+});
+
+test("芯尘缺口按已有小时与补箱合并取整，现状与开放日一致", () => {
+  const C = require("./js/core");
+  require("./js/boxes");
+  const S = require("./js/scenarios");
+  const rate = { credit: 57260, battle_data: 570220, core_dust: 88.18 };
+  const s = { ...snap, current_sync_level: 474, target_sync_level: 475, alternate_target_level: 475,
+    upgrade_cost: require("./data/level_cost_table.json"), income_per_hour: rate,
+    bare_resources: { credit: 7441016, battle_data: 67170726, core_dust: 12471 },
+    fixed_boxes: { 芯尘盒: { 1: 5 } }, selectable_boxes: [] };
+  const plan = S.planForTarget(s,475,"now");
+  assert.equal(plan.remaining_shortage.core_dust,89);
+  const projected = S.planForTarget(s,475,"future",{snapshot:s,base:s.bare_resources});
+  const app = loadApp((_,target,mode) => mode === "future" ? projected : plan, C);
+  const levels = { level: 474 };
+  const card = app.renderTargetPlans({ selectable: levels, future_main_story: { available:true, result:levels } },s).all("summary-block")[0];
+  assert.equal((card.html.match(/还缺 <b>1<\/b> 个 1H 箱/g) || []).length, 2);
+  s.fixed_boxes.芯尘盒[1]++;
+  assert.equal(S.planForTarget(s,475,"now").feasible,true);
 });

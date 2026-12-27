@@ -177,6 +177,24 @@
     var available = addRes(base, boxRewards(hours, units, income));
     RESOURCES.forEach(function (r) { plan.remaining_shortage[r] = Math.max(0, needed[r] - available[r]); });
     plan.feasible = RESOURCES.every(function (r) { return plan.remaining_shortage[r] <= 1e-9; });
+    if (!plan.feasible) {
+      // 补入的小时箱与方案内小时合计后才取整，直接用剩余缺口除以时产会丢掉进位。
+      plan.extra_hour_boxes = C.zeroRes();
+      RESOURCES.forEach(function (r) {
+        var miss = plan.remaining_shortage[r];
+        if (miss <= 1e-9 || !(income[r] > 0)) return;
+        var lo = 1, hi = Math.ceil(Math.ceil(miss) / income[r]) + 1;
+        if (!Number.isSafeInteger(hi)) return;
+        var trial = Object.assign({}, hours);
+        while (lo < hi) {
+          var mid = lo + Math.floor((hi - lo) / 2);
+          trial[r] = hours[r] + mid;
+          if (needed[r] - (base[r] + boxRewards(trial, units, income)[r]) <= 1e-9) hi = mid;
+          else lo = mid + 1;
+        }
+        plan.extra_hour_boxes[r] = lo;
+      });
+    }
     return plan;
   }
 
