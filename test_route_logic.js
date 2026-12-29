@@ -78,14 +78,14 @@ let r = run({ host: "theifxzx666-blip.github.io", tz: "Asia/Shanghai", mode: "au
 check("发生一次跳转", r.nav.length === 1, JSON.stringify(r.nav));
 check("目标是国内线路", /workbuddy\.host/.test(r.nav[0] || ""), r.nav[0]);
 check("带 hop=1", /[?&]hop=1/.test(r.nav[0] || ""), r.nav[0]);
-check("sharecode 未被破坏", /sharecode=YHW5333IQR/.test(r.nav[0] || ""), r.nav[0]);
+check("sharecode 未被破坏", /sharecode=KDVGLSKOLN/.test(r.nav[0] || ""), r.nav[0]);
 
 console.log("2) 国内页 + 自动 + 中国时区 → 绝不跳（防循环核心）");
-r = run({ host: "nikke-level-planner-07475.app.workbuddy.host", tz: "Asia/Shanghai", mode: "auto" });
+r = run({ host: "nikke-level-planner-05574.app.workbuddy.host", tz: "Asia/Shanghai", mode: "auto" });
 check("不跳转", r.nav.length === 0, JSON.stringify(r.nav));
 
 console.log("3) 国内页 + 自动 + 海外时区 → 仍不跳（方向保护）");
-r = run({ host: "nikke-level-planner-07475.app.workbuddy.host", tz: "America/Los_Angeles", mode: "auto" });
+r = run({ host: "nikke-level-planner-05574.app.workbuddy.host", tz: "America/Los_Angeles", mode: "auto" });
 check("不跳转", r.nav.length === 0, JSON.stringify(r.nav));
 
 console.log("4) GitHub 页 + 2 秒前刚跳过 → 冷却期内不跳");
@@ -102,7 +102,7 @@ check("跳一次", r.nav.length === 1, JSON.stringify(r.nav));
 check("带 route=cn", /[?&]route=cn/.test(r.nav[0] || ""), r.nav[0]);
 
 console.log("7) 国内页 + 手动选 GitHub → 允许跳回（用户明确选择）");
-r = run({ host: "nikke-level-planner-07475.app.workbuddy.host", tz: "Asia/Shanghai", mode: "gh" });
+r = run({ host: "nikke-level-planner-05574.app.workbuddy.host", tz: "Asia/Shanghai", mode: "gh" });
 check("跳一次", r.nav.length === 1, JSON.stringify(r.nav));
 check("目标 GitHub", /github\.io/.test(r.nav[0] || ""), r.nav[0]);
 

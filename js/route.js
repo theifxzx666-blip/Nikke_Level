@@ -20,7 +20,7 @@
 
   var SITES = {
     cn: {
-      url: "https://nikke-level-planner-07475.app.workbuddy.host/?sharecode=YHW5333IQR",
+      url: "https://nikke-level-planner-05574.app.workbuddy.host/?sharecode=KDVGLSKOLN",
       label: "国内线路",
       short: "国内",
       desc: "WorkBuddy 镜像"
