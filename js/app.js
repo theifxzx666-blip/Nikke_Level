@@ -212,6 +212,8 @@
 
   function saveForm() {
     collectForm();
+    state.form.server = document.getElementById("v11Srv")?.value || localStorage.getItem("nikke_planner_server") || "cn";
+    state.form._schema = (window.NikkeServers && window.NikkeServers.SCHEMA) || 2;
     state.form.saved_at = todayLocal();          // 记录最近保存日期
     state.form.capture_time = nowTime();         // 记录采集时刻（内部参数，自动写入）
     setVal("f_saved_at", state.form.saved_at);
@@ -703,9 +705,16 @@
     if (tr) tr.style.display = mode === "不计算" ? "none" : "";
   }
 
-  function onFormChange() {
+  // 初始化控件时也会派发 change，不能据此刷新本地存档时间。
+  var plannerEdited = false;
+  ["click","input","change"].forEach(function (type) {
+    document.addEventListener(type, function (event) {
+      if (event.isTrusted && event.target.closest?.("#formSection,#appPlanner")) plannerEdited = true;
+    }, true);
+  });
+  function onFormChange(force) {
     collectForm();
-    saveForm();
+    if (plannerEdited || force === true) saveForm();
     // 表单发生变化 -> 计算结果已过时，按钮还原为"开始计算"初始状态
     resetCalcButton();
   }
@@ -2137,7 +2146,7 @@
             syncCurrentBase(false);
           },
           commit: function () {
-            onFormChange();
+            onFormChange(true);
             var stored = JSON.parse(localStorage.getItem(LS_KEY) || "null");
             if (!stored) throw new Error("表单未能保存，请检查浏览器存储空间");
             return stored;

@@ -63,7 +63,37 @@
   }
   function stop(reuseIdle=false) {job++;if(worker&&(!reuseIdle||pending)){worker.terminate();worker=null;}if(pending){pending(null);pending=null;}fileInput.disabled=false;dialog.querySelector('[data-cancel]').disabled=true;}
   function releaseImages() {for(const img of images){if(img.canvas)img.canvas.width=img.canvas.height=1;}images=[];sourcePicker.replaceChildren();batchList.replaceChildren();source.width=1;source.height=1;}
-  function invalidate() {preview=null;applyButton.disabled=true;dialog.querySelector('[data-diff]').replaceChildren();updateCount();}
+  function locateError(error) {
+    const selected=[];
+    for(const c of candidates){
+      if(!c.selected)continue;
+      selected.push(c);
+      try{NikkeImportModel.selection(selected);continue;}catch{}
+      const row=list.querySelector('[data-candidate="'+c.id+'"]');
+      if(!row)break;
+      const field=c.special==='pending'||(!c.label&&!c.resource&&!c.progress)?'select[aria-label="箱型"]':
+        !c.resource&&!c.progress&&!c.special&&!c.hours?'select[aria-label="小时档"]':'input[type=text]';
+      const control=row.querySelector(field);
+      if(!control)break;
+      message('');
+      if(!row.classList.contains('editing'))row.querySelector('.ocr-summary button').click();
+      const note=make('div',error.message,'ocr-inline-error');
+      note.setAttribute('role','alert');
+      note.style.cssText='color:#a71b28;background:#fff0ed;border-left:4px solid #d93338;padding:6px 10px;font-weight:bold';
+      row.querySelector('.ocr-values').after(note);
+      control.setAttribute('aria-invalid','true');
+      control.style.outline='2px solid #d93338';
+      control.focus({preventScroll:true});
+      row.scrollIntoView({block:'center'});
+      return;
+    }
+    message(error.message,true);
+  }
+  function clearErrors(){
+    for(const note of list.querySelectorAll('.ocr-inline-error'))note.remove();
+    for(const el of list.querySelectorAll('[aria-invalid=true]')){el.removeAttribute('aria-invalid');el.style.outline='';}
+  }
+  function invalidate() {clearErrors();preview=null;applyButton.disabled=true;dialog.querySelector('[data-diff]').replaceChildren();updateCount();}
   function updateCount() {
     const selected=candidates.filter(c=>c.selected).length;
     const groups=[...NikkeImportModel.observations(candidates).values()];
@@ -262,6 +292,7 @@
   }
   function showPreview() {
     try {
+      clearErrors();
       const changes=NikkeImportModel.selection(candidates), map=fields();
       if(!changes.length)throw Error('请先核对并勾选需要导入的项目');
       for(const c of changes)if(c.key.endsWith('_stage')){
@@ -272,7 +303,7 @@
       for(const c of changes)diff.append(make('p',c.label+(c.progress?'':c.hours?' · '+c.hours+'小时':c.special?' · 库存':' · 持有量')+'：'+(before[c.key]||'空')+' → '+c.value));
       step(3);preview={changes,before};applyButton.disabled=false;message('请检查下方变化，再确认填入');
 
-    }catch(error){message(error.message,true);}
+    }catch(error){locateError(error);}
   }
   function apply() {
     if(!preview)return;let map,before;

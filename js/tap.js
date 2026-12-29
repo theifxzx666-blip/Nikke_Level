@@ -27,7 +27,7 @@
   <p role="status"></p><section><button id="tapApply">填入同步器与基地</button><button class="alt" id="tapDrop">解绑</button><button class="alt" id="tapLogin">登录账号</button></section>
   <article></article><small>读取公开档案需本机助手。打开时每 5 分钟刷新，数据以官方展示为准。绑定仅关联公开资料，无法证明角色归属。</small>`;
   const q=s=>dialog.querySelector(s), input=q('input'), status=q('[role=status]');
-  let account, profile, epoch=0, busy=false;
+  let account, profile, epoch=0, busy=false, paused=false;
   const uid=()=>window.__nikkeSync?.user()?.id||'guest';
   const key=()=>feature+':'+account;
   function valid(p){
@@ -59,7 +59,7 @@
   const current=e=>epoch===e&&account===uid();
   async function restore(){
     const e=++epoch;
-    account=uid();profile=null;input.value='';
+    paused=false;account=uid();profile=null;input.value='';
     try{const p=JSON.parse(localStorage.getItem(key()));if(valid(p))profile=p}catch{}
     busy=account!=='guest';
     render(busy?'正在核对云端绑定…':'');
@@ -68,7 +68,13 @@
       const row=await window.__nikkeSync.pull(feature);
       if(!current(e))return;
       if(row&&!row.data_json?.unbound&&!valid(row.data_json))throw Error();
-      profile=valid(row?.data_json)?row.data_json:null;
+      const cloud=valid(row?.data_json)?row.data_json:null;
+      if(profile && cloud && (profile.id!==cloud.id || cloud.time>profile.time)){
+        if(cloud.time<=profile.time || !confirm('云端 TapID '+cloud.id+' 的档案更新于 '+new Date(cloud.time).toLocaleString()+'，同步到本机？')){
+          paused=true;busy=false;render('已保留本机档案');return;
+        }
+      }
+      profile=cloud;
       localStorage.setItem(key(),JSON.stringify(profile));
       input.value='';
       busy=false;render(profile?'已从账号恢复':'尚未绑定');
@@ -132,12 +138,13 @@
   entry.onclick=()=>{dialog.showModal();if(!busy)restore()};
   function init(){
     document.body.append(dialog);
-    document.querySelector('.ocr-entry')?.after(entry);
+    window.NikkeTapEntry=entry;
+    document.querySelector('#nkFeaList')?.before(entry);
     setInterval(()=>{
       if(dialog.open&&uid()!==account)restore();
     },500);
     setInterval(()=>{
-      if(dialog.open&&profile&&!document.hidden&&!busy)update();
+      if(dialog.open&&profile&&!paused&&!document.hidden&&!busy)update();
     },300000);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();

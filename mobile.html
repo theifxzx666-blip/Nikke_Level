@@ -17,8 +17,8 @@
 <!-- 双线路访问：必须放在 head —— 首屏渲染前同步判定并跳转，用户只看到目标页一次加载 -->
 <script src="js/route.js?v=20261127c"></script>
 <link rel="stylesheet" href="ocr/import.css?v=20261230e">
-<script defer src="ocr/import-ui.js?v=20261230f"></script>
-<script defer src="js/tap.js?v=134"></script>
+<script defer src="ocr/import-ui.js?v=20261230g"></script>
+<script defer src="js/tap.js?v=135"></script>
 </head>
 <body class="m-body">
 
@@ -257,7 +257,7 @@
 <script src="js/scenarios.js?v=20261227e"></script>
 <script src="assets/js/vendor/lz-string.min.js?v=20260923b"></script>
 <script src="assets/js/vendor/qrcode.min.js?v=20260923b"></script>
-<script src="js/app.js?v=20261229a"></script>
+<script src="js/app.js?v=135"></script>
 <!-- 顶层功能切换沿用桌面版外壳脚本（tools.json 驱动）；移动版只把导航用 CSS 固定到屏幕底部 -->
 <script src="js/shell.js?v=20261009b"></script>
 <script>
@@ -266,7 +266,7 @@
    sync.js 的 init() 自带 readyState 判断（否则会永远等不到 DOMContentLoaded），延后加载同样能完成初始化；
    mod_stats 子页在加载完成后仍可通过父页 __nikkeSync 打开云同步。 */
 window.addEventListener("load", function () {
-  ["assets/js/supabase.min.js?v=20260920e", "js/sync.js?v=20261120f"].forEach(function (src) {
+  ["assets/js/supabase.min.js?v=20260920e", "js/sync.js?v=135"].forEach(function (src) {
     var s = document.createElement("script");
     s.src = src;
     s.async = false; /* 保持先后顺序：supabase 必须先于 sync.js */

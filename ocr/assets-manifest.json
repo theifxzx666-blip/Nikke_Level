@@ -1,5 +1,5 @@
 {
-  "version": "20261230f",
+  "version": "20261230g",
   "runtime": "onnxruntime-web 1.31.1",
   "dictionaryEntries": 18708,
   "modelSource": "RapidOCR 3.10.0 default_models.yaml SHA256 verified",
@@ -72,8 +72,8 @@
     },
     {
       "path": "import-ui.js",
-      "bytes": 27382,
-      "sha256": "8d07b0fb9b1e8720b813c7ee7ef5ac5069224f3ebbfcc1fa23e6ecdf972d03f8"
+      "bytes": 28862,
+      "sha256": "d3c1ac2b75e633a130b2283a1b3f3d36b859de363fd513ceb1d8539cd3a1d739"
     },
     {
       "path": "import.css",
@@ -161,5 +161,5 @@
     "resourceIcons": "User material screenshot set index 19, normalized to 32px, upper region grayscale templates",
     "specialIcons": "母体A官方Icon与本工位既有用户截图裁片，来源摘要/坐标见special-templates.json；同图标箱仅确定家族，型号需人工确认"
   },
-  "totalBytes": 54765912
+  "totalBytes": 54767392
 }

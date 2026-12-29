@@ -576,6 +576,8 @@
       '<div><span class="nk-close" style="position:static" id="nkLogout">登出</span></div>' +
       '<p class="nk-user">已登录：' + esc(u.email || u.id) + "</p>" +
       '<div id="nkFeaList"><div class="nk-empty">正在检查云端数据…</div></div>';
+    var tap = window.NikkeTapEntry;
+    if (tap) $inner.querySelector("#nkFeaList").before(tap);
     $inner.querySelector("#nkLogout").addEventListener("click", function () {
       supabase.auth.signOut().finally(function () {
         curUser = null;
@@ -595,7 +597,10 @@
     if (r.error) throw r.error;
     return (r.data && r.data[0]) || null;
   }
-  function uploadOne(f, record) {
+  function uploadOne(f, record, explicit) {
+    if (isPlanner(f) && declinedUser === curUser.id && !explicit) {
+      return Promise.resolve({error:{message:"已保留云端存档。如需替换，请在账号面板手动上传。"}});
+    }
     return supabase.from("sync_data").upsert({
       uid: curUser.id, feature: f.id,
       data_json: record, updated_at: new Date().toISOString()
@@ -712,8 +717,9 @@
                 if (!goUp) { return; }
               }
             }
-            var r = await uploadOne(f, obj);
+            var r = await uploadOne(f, obj, true);
             if (r.error) throw r.error;
+            if (isPlanner(f)) declinedUser = null;
             tip("「" + f.name + "」已上传到云端");
           } else {
             if (!isOk) { tip("云端状态未知，暂不可下载"); return; }
@@ -968,6 +974,53 @@
   }
 
   /* ============ 初始化 ============ */
+  // 比较实际存档时刻，避免旧存档重传后被当作新进度。
+  function saveTime(obj) {
+    if (!obj || !/^\d{4}-\d\d-\d\d$/.test(obj.saved_at)) return "";
+    var t = obj.capture_time || "";
+    if (!/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(t)) return "";
+    var iso = obj.saved_at + "T" + t + (t.length === 5 ? ":00" : "");
+    var date = new Date(iso + "Z");
+    return isFinite(+date) && date.toISOString().slice(0,19) === iso ? iso.replace("T"," ") : "";
+  }
+  var checkedUser = null, editVersion = 0, declinedUser = null;
+  document.addEventListener("input", function (event) { if (event.isTrusted) editVersion++; }, true);
+  function checkNewer() {
+    if (!curUser) { checkedUser = null; return; }
+    if (checkedUser === curUser.id) return;
+    var uid = checkedUser = curUser.id, f = FEATURES[0], raw = getLocal(f);
+    var edits = editVersion, local = parseSafe(raw);
+    function safe() {
+      return curUser && curUser.id === uid && getLocal(f) === raw && edits === editVersion;
+    }
+    setTimeout(async function () {
+      if (!safe()) return;
+      try {
+        var row = await serverRow(f.id), remote = row && row.data_json;
+        var newer = saveTime(remote), older = saveTime(local);
+        if (!safe() || !newer || (raw && (!older || newer <= older))) return;
+        var srv = localStorage.getItem("nikke_planner_server") || (local && local.server) || "cn";
+        if (!["cn","intl"].includes(srv) || remote.server !== srv || (local && local.server !== srv)) return;
+        if (!(Number(remote._schema || 1) <= schemaSupport()) || !Number(remote.current) || !Number(remote.base)) return;
+        var prompt = (curUser.email || uid) + " · " + (srv === "cn" ? "国服" : "国际服") +
+          "资源规划\n本地：" + (older || "暂无存档") + "\n云端：" + newer +
+          "\n同步器 " + remote.current + " · 基地 " + remote.base +
+          "\n\n同步整份云端规划到本机并刷新？已有存档会先备份。取消则保留本地。";
+        if (!window.confirm(prompt)) { declinedUser = uid; return; }
+        if (!safe()) return;
+        var latest = await serverRow(f.id);
+        if (!safe() || !latest || latest.updated_at !== row.updated_at ||
+            JSON.stringify(latest.data_json) !== JSON.stringify(remote) ||
+            (localStorage.getItem("nikke_planner_server") || srv) !== srv) {
+          tip("账号或存档已变化，未覆盖本地"); return;
+        }
+        if (local && !pushBackup(f, local)) { tip("本地备份失败，未同步"); return; }
+        if (!setLocalObject(f, remote)) { tip("本地写入失败，未同步"); return; }
+        location.reload();
+      } catch (e) { if (safe()) tip("无法检查云端规划，已保留本地"); }
+    }, 0);
+  }
+
   async function init() {
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", function () { initSoon(); });
@@ -981,9 +1034,10 @@
     if (configured()) {
       try {
         supabase = newClient();
-        supabase.auth.getSession().then(function (r) { if (r && r.data) curUser = r.data.session ? r.data.session.user : null; });
+        supabase.auth.getSession().then(function (r) { if (r && r.data) curUser = r.data.session ? r.data.session.user : null; checkNewer(); });
         supabase.auth.onAuthStateChange(function (e, s) {
           curUser = s ? s.user : null;
+          checkNewer();
           for (var i = 0; i < authSubs.length; i++) {
             try { authSubs[i](curUser); } catch (err) { /* 订阅者自己的问题不许拖垮同步器 */ }
           }
