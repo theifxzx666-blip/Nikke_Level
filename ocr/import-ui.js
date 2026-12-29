@@ -159,13 +159,28 @@
         if(editing)qty.focus();refresh();
       });
       if(row.classList.contains('editing'))edit.textContent='收起';
-      summary.append(name,previous,amount,edit);
+      summary.append(name,previous,edit);
+      const figure=make('div',null,'ocr-figure');
+      figure.append(focus,amount);
+      if(c.hint){
+        const hint=make('small',c.hint,'ocr-order ocr-warning');
+        summary.append(hint);
+        if(c.suggestion||c.suggestHour){
+          const adopt=button(c.suggestion?'确认是'+NikkeImportModel.specials[c.suggestion]:'确认 '+c.suggestHour+' 小时',()=>{
+            const field=c.suggestion?label:hour;
+            field.value=c.suggestion?'@'+c.suggestion:String(c.suggestHour);
+            field.dispatchEvent(new Event('change',{bubbles:true}));
+          });
+          hint.append(adopt);
+        }
+        for(const field of [label,hour])field.addEventListener('change',()=>{hint.hidden=true;c.hint='';});
+      }
       summary.append(make('small','来源：'+img.name,'ocr-provenance'),make('small','','ocr-confidence'),make('small','','ocr-duplicate ocr-warning'));
       if(c.issues.some(t=>/分歧|不同|不一致|不清|疑似|不完整|相近/.test(t))){
         summary.append(make('small','读数需复核，请点修改查看','ocr-warning'));
       }controls.prepend(summary);
       inputs.addEventListener('input',refresh);inputs.addEventListener('change',refresh);refresh();
-      checkLabel.replaceChildren(check);row.append(checkLabel,focus,controls);list.append(row);
+      checkLabel.replaceChildren(check);row.append(checkLabel,figure,controls);list.append(row);
     }
     refreshDuplicates();
   }
@@ -210,7 +225,7 @@
         const fingerprint=globalThis.crypto?.subtle?[...new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()))].map(n=>n.toString(16).padStart(2,'0')).join(''):null;
         if(token!==job)return;
         const cached=fingerprint&&recognized.get(fingerprint);
-        if(!worker&&!cached)worker=new Worker(new URL('worker.js?v=20261230b',base));
+        if(!worker&&!cached)worker=new Worker(new URL('worker.js?v=20261230c',base));
         const result=cached||await new Promise(resolve=>{
           pending=resolve;
           worker.onmessage=event=>{
@@ -278,7 +293,7 @@
   let rulesPromise;
   function rules() {
     if(window.NikkeImportModel)return Promise.resolve();
-    if(!rulesPromise)rulesPromise=new Promise((resolve,reject)=>{const s=make('script');s.src=new URL('model.js?v=20261230b',base);s.onload=resolve;s.onerror=()=>{rulesPromise=null;s.remove();reject(Error('识图组件加载失败，请重试'));};document.head.append(s);});
+    if(!rulesPromise)rulesPromise=new Promise((resolve,reject)=>{const s=make('script');s.src=new URL('model.js?v=20261230c',base);s.onload=resolve;s.onerror=()=>{rulesPromise=null;s.remove();reject(Error('识图组件加载失败，请重试'));};document.head.append(s);});
     return rulesPromise;
   }
   async function open() {

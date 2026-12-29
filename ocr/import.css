@@ -117,3 +117,16 @@ body.m-body #formSection .ocr-entry button{background:#ffda43;color:#102e58}
 .ocr-notice.ocr-error{border-color:#b94829;background:#fff0e9;color:#9d361e}
 .ocr-notice[hidden],.ocr-notice button[hidden]{display:none}
 @media(max-width:600px){#ocrDialog .ocr-summary .ocr-provenance,#ocrDialog .ocr-summary .ocr-duplicate{grid-area:auto/1/auto/-1}.ocr-notice{right:10px;width:calc(100vw - 20px);bottom:max(10px,env(safe-area-inset-bottom))}}
+
+#ocrDialog .ocr-figure{display:grid;justify-items:center;gap:3px;min-width:0}
+#ocrDialog .ocr-figure button{width:100%;max-width:66px}
+#ocrDialog .ocr-figure b{font:bold 17px/1.2 system-ui;color:#104eb3;overflow-wrap:anywhere;max-width:100%;text-align:center}
+#ocrDialog .ocr-summary{grid-template-columns:minmax(0,1fr) auto auto}
+#ocrDialog .ocr-order button{display:block;padding:4px;font-weight:bold}
+#ocrDialog .ocr-order[hidden]{display:none}
+@media(max-width:600px){
+ #ocrDialog .ocr-row{grid-template-columns:23px 74px minmax(0,1fr)}
+ #ocrDialog .ocr-summary{grid-template-columns:minmax(0,1fr) auto}
+ #ocrDialog .ocr-summary button{grid-area:1/2/3/3}
+ #ocrDialog .ocr-figure b{font-size:15px}
+}

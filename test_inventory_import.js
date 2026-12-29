@@ -102,3 +102,13 @@ const progressLines=[{...line('同步等级',0,120),charConf:.99,minCharConf:.98
 assert.equal(M.confidence(M.profile(progressLines)[0]).level,'high');
 assert.equal(M.confidence(results[0]).level,'review');
 console.log('trusted bulk: fail-closed evidence, manual edits, conflicts, equivalent units, explicit choices, ambiguity and progress confidence passed');
+
+const stack=(band,special)=>({label:special?'同图标补给箱待确认':'成长套组',special,evidence:{mark:{band}},likely:true,value:'3'});
+const order=[stack('purple','pending'),stack('purple','pending'),stack('blue','pending'),trusted,duplicate,stack('gold'),stack('purple'),stack('purple'),stack('blue')];
+M.orderHints(order);
+assert.deepEqual(order.slice(0,3).map(c=>c.suggestion),['challenger',undefined,'ark']);
+assert.deepEqual(order.slice(5).map(c=>c.suggestHour),[undefined,12,8,undefined]);
+assert.deepEqual(M.bulk(order),['trusted']);
+const partial=[stack('blue','pending'),stack('purple')];
+M.orderHints(partial);
+assert.ok(!partial[0].suggestion&&!partial[1].suggestHour);

@@ -1,12 +1,24 @@
 'use strict';
 /* One worker per batch, sequential images; terminate cancels the whole batch. */
-importScripts('resources.js?v=20261229e','glyphs.js?v=20261229e', 'model.js?v=20261230b', 'layout.js?v=20261229e', 'icons.js?v=20261230a');
+importScripts('resources.js?v=20261229e','glyphs.js?v=20261229e', 'model.js?v=20261230c', 'layout.js?v=20261229e', 'icons.js?v=20261230a');
 function canvas(w, h) { return new OffscreenCanvas(Math.max(1,Math.round(w)), Math.max(1,Math.round(h))); }
 function crop(src, b, roi, scale, smooth) {
   const x=b.x+b.w*roi[0], y=b.y+b.h*roi[1], w=b.w*roi[2], h=b.h*roi[3];
   const c=canvas(w*scale,h*scale), g=c.getContext('2d');
   g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
   g.imageSmoothingEnabled=!!smooth;g.drawImage(src,x,y,w,h,0,0,c.width,c.height);return c;
+}
+
+function rarity(pixels,b){
+  const votes={blue:0,purple:0,gold:0};let n=0;
+  for(let y=Math.floor(b.h*.89);y<b.h*.96;y++)for(let x=Math.ceil(b.w*.09);x<b.w*.39;x++){
+    const i=((b.y+y)*pixels.width+b.x+x)*4,d=pixels.data;
+    const r=d[i],g=d[i+1],v=d[i+2];n++;
+    if(v-r>55&&g-r>30)votes.blue++;
+    else if(v-g>50&&r-g>25)votes.purple++;
+    else if(r-v>65&&g-v>35)votes.gold++;
+  }
+  return Object.keys(votes).find(k=>votes[k]>n*.32)||null;
 }
 let metrics,assetsPromise;
 function assets(){
@@ -48,11 +60,14 @@ self.onmessage = async function (event) {
       const validHour=hour&&hour.score>=.72&&(badge.score>.66||hour.score>=.86&&hour.gap>=.06);
       const colors=NikkeLayout.contentColors(pixels,[b.x,b.y,b.w,b.h]);
       const specialScores=NikkeNativeIcons.scores(bitmap,b,specialTemplates);
-      const family=NikkeNativeIcons.special(specialScores,colors);
+      let family=NikkeNativeIcons.special(specialScores,colors);
+      const band=rarity(pixels,b),[first,next]=specialScores;
+      const weakMonth=!family&&!validHour&&band==='gold'&&first.label==='monthly'&&first.score>=.74&&first.score-next.score>=.17&&colors.yellow>colors.red*2;
+      if(weakMonth)family='monthly';
       if(!family&&!validHour)return {};
       // Quantity and stroke scans are expensive; skip all unrelated grid cells.
       const p=glyph.prefix(b.w<65),last=glyph.lastDigit(p),strokes=glyph.strokes(p);
-      const evidence={p,last,strokes,family,specialScores};
+      const evidence={band,weakMonth,p,last,strokes,family,specialScores};
       if(!validHour)return evidence;
       // A valid hour badge remains the ordinary-box path, except the suite family.
       return {...evidence,family:family==='suite'?family:null,badge,hour};
@@ -61,7 +76,7 @@ self.onmessage = async function (event) {
     const scanProfile=(!held.length&&!marks.some(m=>m.p))||(held.length===3&&boxes.length<16);
     {
     send('progress',{message:self.NikkeOCRWeb?.state.ready?'正在复用已就绪的识别模型…':'正在准备识别模型（首次加载约49 MiB，已有浏览器缓存会复用）…'});
-    if(!self.NikkeOCRWeb)importScripts('vendor/ort.min.js', 'vendor/dict_small.js', 'engine.js?v=20261230b');
+    if(!self.NikkeOCRWeb)importScripts('vendor/ort.min.js', 'vendor/dict_small.js', 'engine.js?v=20261230c');
     await NikkeOCRWeb.init({recognitionOnly:!scanProfile,base:new URL('./vendor/',self.location.href).href,rec:'PP-OCRv6_rec_small.onnx'});
     }
     const templates=data.ordinary;
@@ -261,9 +276,10 @@ self.onmessage = async function (event) {
       if(votes.length>1)issues.push('数量读法不一致：'+votes.join(' / '));
       if(raw.some(t=>/\d\s*[/]\s*\d/.test(t)))issues.push('疑似容量标记，请勿作为库存导入');
       const agreeing=readConfidence.filter(r=>r.value!==null&&String(r.value)===value);
-      candidates.push({id:'cell-'+done,row:b.row,col:b.col,rect:[b.x,b.y,b.w,b.h],label,special,hours:h,value,selected:false,raw,issues,likely:true,evidence:{mark,color,colors,counts,iconScores,textConfidence:agreeing.length?Math.min(...agreeing.map(r=>r.score)):0,ruleVersion:'20261230b'}});
+      candidates.push({id:'cell-'+done,row:b.row,col:b.col,rect:[b.x,b.y,b.w,b.h],label,special,hours:h,value,selected:false,raw,issues,likely:true,evidence:{mark,color,colors,counts,iconScores,textConfidence:agreeing.length?Math.min(...agreeing.map(r=>r.score)):0,ruleVersion:'20261230c'}});
       done++;send('progress',{message:'已识别 '+done+' / '+boxes.length+' 格',done,total:boxes.length});
     }
+    NikkeImportModel.orderHints(candidates);
     metrics.totalMs=Math.round(performance.now()-started);metrics.readMs=Math.round(metrics.readMs);
     send('result',{candidates,metrics,size:[bitmap.width,bitmap.height],grid:{locator:grid.locator,cells:boxes.length},message:candidates.some(c=>c.likely)?'识别完成，请逐项核对后勾选，未勾选字段保持原值':'识别完成，未找到持有量或中文小时标签。可显示全部格子手动补录'});
   } catch(error) {send('error',{message:error.message||String(error)});}

@@ -120,7 +120,40 @@
   function compare(changes, before, current) {
     return changes.filter(c => !Object.prototype.hasOwnProperty.call(current,c.key) || before[c.key] !== current[c.key]).map(c => c.key);
   }
+  // Use order only within one screenshot, never across sources.
+  function orderHints(rows){
+    const band=c=>c.evidence?.mark?.band;
+    const boxes=rows.filter(c=>c.hours&&labels.slice(0,3).includes(c.label));
+    const first=rows.indexOf(boxes[0]),last=rows.lastIndexOf(boxes.at(-1));
+    const rank=c=>c.hours===24?3:c.hours>=8?2:1;
+    const anchored=boxes.length>=2&&boxes.every((c,i)=>!i||rank(c)<=rank(boxes[i-1]));
+    const supply=rows.slice(0,Math.max(first,0)).filter(c=>c.special==='pending');
+    const suites=rows.filter(c=>c.label==='成长套组'&&!c.hours);
+    for(const [i,c] of rows.entries()){
+      if(c.evidence?.mark?.weakMonth){
+        if(!anchored||i>=first||!c.value){c.likely=false;c.label='';c.special=null;continue;}
+        c.hint='金底月箱图案较模糊，位于小时箱之前，请复核';
+      }else if(c.special==='pending'&&anchored&&i<first){
+        if(band(c)==='blue'&&supply.at(-1)===c&&supply.filter(x=>band(x)==='blue').length===1){
+          c.suggestion='ark';c.hint='蓝底，位于自选箱末尾，建议方舟官方补给物资Ⅰ';
+        }else if(band(c)==='purple'&&supply[0]===c){
+          c.suggestion='challenger';c.hint='紫底，可能是挑战者成长宝箱，也可能是主机箱';
+        }else c.hint='可能为其他型号或主机箱，请核对';
+      }else if(suites.includes(c)){
+        const group=suites.filter(x=>band(x)===band(c));
+        const choices={blue:[4,2,1],purple:[12,8]}[band(c)];
+        if(band(c)==='gold')c.hint='金底可能为24或48小时，也可能是活动箱，仅支持24小时';
+        if(!choices)continue;
+        const start=rows.indexOf(group[0]);
+        if(anchored&&start>last&&group.length===choices.length&&group.every((x,j)=>rows[start+j]===x)){
+          c.suggestHour=choices[group.indexOf(c)];
+          c.hint='同色套组连续排满，按顺序建议 '+c.suggestHour+' 小时';
+        }else c.hint='按底色可能为 '+choices.join(' / ')+' 小时，缺档时请核对';
+      }
+    }
+  }
   function confidence(c){
+    if(c.evidence?.mark?.weakMonth)return {level:'review',reason:'月箱图案需复核'};
     const review=reason=>({level:'review',reason});
     if(!c.likely||!target(c))return review(c.special==='pending'?'需确认具体箱型':'需补充箱型或时长');
     try{selection([{...c,selected:true}]);}catch(e){return review('需补充完整读数');}
@@ -153,5 +186,5 @@
     }
     return ids;
   }
-  return {profile,progress,resources,specials,amount,labels, hours, colorLabels, normalize, count, hour, key, target, observations, selection, compare,confidence,bulk};
+  return {orderHints,profile,progress,resources,specials,amount,labels, hours, colorLabels, normalize, count, hour, key, target, observations, selection, compare,confidence,bulk};
 });
