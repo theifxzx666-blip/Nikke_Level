@@ -52,7 +52,7 @@ body.m-body .m-top {
   padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px;
   /* 延续 hero 图作为背景条，保持 NIKKE 视觉又不占屏 */
   background-image:
-    linear-gradient(100deg, rgba(10, 26, 20, 0.88) 0%, rgba(10, 26, 20, 0.66) 55%, rgba(10, 26, 20, 0.46) 100%),
+    linear-gradient(100deg, rgba(21,89,198,0.88) 0%, rgba(21,89,198,0.66) 55%, rgba(21,89,198,0.46) 100%),
     var(--hero-bg);
   background-size: cover, cover;
   background-position: center, center 30%;
@@ -90,7 +90,7 @@ body.m-body .m-top-btn {
   border: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.93);
-  color: #1b2b25;
+  color: #113d87;
   cursor: pointer;
   transition: background .15s;
 }
@@ -144,9 +144,9 @@ body.m-body .app-nav-btn {
   white-space: nowrap;
   transition: background .15s, color .15s;
 }
-body.m-body .app-nav-btn:active { background: #edf4f1; }
+body.m-body .app-nav-btn:active { background: #edf5ff; }
 body.m-body .app-nav-btn.active {
-  background: #e6f6f0;
+  background: #edf5ff;
   color: var(--primary-dark);
   font-weight: 600;
 }
@@ -287,10 +287,10 @@ body.m-body .fixed-table input {
   box-sizing: border-box;
 }
 /* 已填 / 未填的视觉区分（由 mobile.html 的内联脚本打 .has-val） */
-body.m-body .fixed-table input:not(.has-val) { color: #b6c1bd; }
+body.m-body .fixed-table input:not(.has-val) { color: #a9c4e8; }
 body.m-body .fixed-table input.has-val {
-  background: #f0faf6;
-  border-color: #9fe1cb;
+  background: #f6faff;
+  border-color: #a9c4e8;
   color: var(--primary-dark);
   font-weight: 600;
 }
@@ -307,7 +307,7 @@ body.m-body .legend-btn {
   cursor: pointer;
   vertical-align: 1px;
 }
-body.m-body .legend-btn:active { background: #f0f4f2; }
+body.m-body .legend-btn:active { background: #edf5ff; }
 
 /* 提示浮层：style.css 的 .toast 定在 bottom:42px，会被底部 Tab（63px）与吸底按钮压住 */
 body.m-body .toast { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }

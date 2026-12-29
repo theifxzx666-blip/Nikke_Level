@@ -20,7 +20,7 @@ if(location.hash==='#reroll'){window.startTrial=true;history.replaceState(null,'
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>NIKKE 资源规划计算器</title>
-<meta name="theme-color" content="#1d9e75">
+<meta name="theme-color" content="#1559c6">
 
 
 
@@ -2508,7 +2508,8 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
 @media(min-width:1240px){.rail:has(details[open]){position:static!important}#result19 #base17 strong{font-size:18px}#result19 #base17 div{padding:12px}}
 </style><link rel="stylesheet" href="ocr/import.css?v=20261230e">
 <script defer src="ocr/import-ui.js?v=20261230g"></script>
-<script defer src="js/tap.js?v=135"></script>
+<script defer src="js/tap.js?v=136"></script>
+<link rel="stylesheet" href="css/laplace-theme.css?v=136">
 </head>
 <body data-page="planner">
 <nav class="app-nav" id="appNav" aria-label="功能切换"></nav><header id="hubTop"><a href="https://laplacehub.pages.dev/" aria-label="LaplaceHub 工具站"></a></header>
@@ -8898,7 +8899,7 @@ function lightResult(box,result,snap,ui){
  draw();one('[data-tab="tabResult"]').click();
 }
 startLight();
-</script><script>window.localToolList={"schemaVersion":1,"updatedAt":"2026-12-29","_note":"viewId 必须与 css/style.css 中各工具容器选择器一致（#appPlanner / #appModStats / #appAvatarFrame / #appRerollStats / #appCombatPowerBeta）。外壳默认按 app_<id> 生成容器 id，与 CSS 不符会导致容器拿不到样式——典型症状是头像预览的全屏 flex 布局失效、iframe 退回默认 150px 高。","tools":[{"id":"planner","name":"资源规划计算器","icon":"assets/nav_planner.webp","type":"web","entry":null,"viewId":"appPlanner","inline":true,"version":"1.0.0","order":10,"enabled":true,"sync":{"enabled":true,"storage":"localStorage","key":"nikke_planner_form_v1"}},{"id":"mod_stats","name":"定制模组统计","icon":"assets/nav_modstats.webp","type":"web","entry":"mod_stats.html?v=r126","viewId":"appModStats","frameId":"modStatsFrame","version":"1.0.0","order":20,"enabled":true,"sync":{"enabled":true,"storage":"localStorage","key":"nikke_mod_stats_v3"}},{"id":"avatar","name":"头像与称号","icon":"assets/tab_avatar.png","type":"web","entry":"avatar/index.html?v=r126","viewId":"appAvatarFrame","frameId":"avatarFrame","fullscreen":true,"version":"1.0.0","order":30,"enabled":true,"sync":{"enabled":false,"storage":"none"}},{"id":"reroll","name":"洗词条计算器","icon":"assets/nav_reroll.webp","type":"web","entry":"reroll_calculator.html","viewId":"appRerollStats","frameId":"rerollStatsFrame","version":"1.0.0","order":40,"enabled":true,"sync":{"enabled":true,"storage":"localStorage","key":"nikke_reroll_state_v1"}},{"id":"combat_power_beta","name":"战力与洗练","icon":"assets/nav_combatpower.webp","type":"web","entry":"combat_power_beta/index.html?v=r126","viewId":"appCombatPowerBeta","frameId":"combatPowerBetaFrame","version":"1.0.1","order":50,"enabled":true,"sync":{"enabled":true,"storage":"localStorage","key":"nikke_power_calc_v2"}}]}</script><script src="assets/js/vendor/lz-string.min.js"></script><script src="assets/js/vendor/qrcode.min.js"></script><script src="assets/js/supabase.min.js"></script><script src="js/sync.js?v=135"></script><script src="js/shell.js?v=r126"></script><script>
+</script><script>window.localToolList={"schemaVersion":1,"updatedAt":"2026-12-30","_note":"viewId 必须与 css/style.css 中各工具容器选择器一致（#appPlanner / #appModStats / #appAvatarFrame / #appRerollStats / #appCombatPowerBeta）。外壳默认按 app_<id> 生成容器 id，与 CSS 不符会导致容器拿不到样式——典型症状是头像预览的全屏 flex 布局失效、iframe 退回默认 150px 高。","tools":[{"id":"planner","name":"资源规划计算器","icon":"assets/nav_planner.webp","type":"web","entry":null,"viewId":"appPlanner","inline":true,"version":"1.0.0","order":10,"enabled":true,"sync":{"enabled":true,"storage":"localStorage","key":"nikke_planner_form_v1"}},{"id":"mod_stats","name":"定制模组统计","icon":"assets/nav_modstats.webp","type":"web","entry":"mod_stats.html?v=r136","viewId":"appModStats","frameId":"modStatsFrame","version":"1.0.0","order":20,"enabled":true,"sync":{"enabled":true,"storage":"localStorage","key":"nikke_mod_stats_v3"}},{"id":"avatar","name":"头像与称号","icon":"assets/tab_avatar.png","type":"web","entry":"avatar/index.html?v=r126","viewId":"appAvatarFrame","frameId":"avatarFrame","fullscreen":true,"version":"1.0.0","order":30,"enabled":true,"sync":{"enabled":false,"storage":"none"}},{"id":"reroll","name":"洗词条计算器","icon":"assets/nav_reroll.webp","type":"web","entry":"reroll_calculator.html","viewId":"appRerollStats","frameId":"rerollStatsFrame","version":"1.0.0","order":40,"enabled":true,"sync":{"enabled":true,"storage":"localStorage","key":"nikke_reroll_state_v1"}},{"id":"combat_power_beta","name":"战力与洗练","icon":"assets/nav_combatpower.webp","type":"web","entry":"combat_power_beta/index.html?v=r126","viewId":"appCombatPowerBeta","frameId":"combatPowerBetaFrame","version":"1.0.1","order":50,"enabled":true,"sync":{"enabled":true,"storage":"localStorage","key":"nikke_power_calc_v2"}}]}</script><script src="assets/js/vendor/lz-string.min.js"></script><script src="assets/js/vendor/qrcode.min.js"></script><script src="assets/js/supabase.min.js"></script><script src="js/sync.js?v=136"></script><script src="js/shell.js?v=r126"></script><script>
 (()=>{
  const update=()=>{
   const frame=document.getElementById('modStatsFrame');

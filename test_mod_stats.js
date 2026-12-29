@@ -358,8 +358,8 @@ t("⑬c R74：周期统计不再有面板外框与标题行，只留卡片本体
   assert.ok(seg.indexOf("periodTitle") === -1, "标题 id=periodTitle 残留");
   assert.ok(seg.indexOf("累计：第 1–N 天") === -1, "副标题那段累计/本段描述残留");
   assert.ok(seg.indexOf("aria-labelledby") === -1, "aria-labelledby 指向已删标题");
-  /* 卡片仍在，且自带白色底 + 细投影，否则会融进 body 的浅绿渐变 */
-  assert.ok(/\.period-card\{[^}]*background:linear-gradient\(180deg,#ffffff,#f7fcf9\)/.test(html), "卡片需要白色渐变底");
+  /* 卡片仍在，且自带白色底 + 细投影，否则会融进 拉普拉斯浅蓝背景 */
+  assert.ok(/\.period-card\{[^}]*background:linear-gradient\(180deg,#ffffff,#f6faff\)/.test(html), "卡片需要白色渐变底");
   assert.ok(/\.period-card\{[^}]*box-shadow:0 1px 3px/.test(html), "卡片需要自身细投影");
   assert.ok(/\.period-wrap\{padding:0;margin-bottom:24px\}/.test(html), "wrap 去内边距并保留底距");
   assert.ok(seg.indexOf('id="periodGrid"') !== -1 && seg.indexOf('id="periodDots"') !== -1, "卡片视口与圆点必须仍在");
