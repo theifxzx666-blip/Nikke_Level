@@ -1,0 +1,159 @@
+{
+  "version": "20261229f",
+  "runtime": "onnxruntime-web 1.31.1",
+  "dictionaryEntries": 18708,
+  "modelSource": "RapidOCR 3.10.0 default_models.yaml SHA256 verified",
+  "releaseStatus": "beta; independent holdout, performance, licenses and public-network validation pending",
+  "files": [
+    {
+      "path": "ORT-LICENSE.txt",
+      "bytes": 1073,
+      "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"
+    },
+    {
+      "path": "ORT-ThirdPartyNotices.txt",
+      "bytes": 334795,
+      "sha256": "d8696258afcf9df7827a5e01d6b6d55ee9b461b4e82020f5f48242deb9cc2270"
+    },
+    {
+      "path": "PaddleOCR-LICENSE.txt",
+      "bytes": 11376,
+      "sha256": "3840c5c0c61c294264d2dd77b8777be6ddd90121ef4e0e64abcd22edea581d6e"
+    },
+    {
+      "path": "README.md",
+      "bytes": 5008,
+      "sha256": "3a8e7ec69bd49ddc1d07fcdbae877772becf3c02733908f3f265551c7b3ef408"
+    },
+    {
+      "path": "engine.js",
+      "bytes": 9833,
+      "sha256": "466c3f33891ff2bc2a4122636c4cc7d6975cdf28af784ea94afecf34ded621b1"
+    },
+    {
+      "path": "glyphs.js",
+      "bytes": 3819,
+      "sha256": "528ed494f7d07a5755782ee37460147c8962a8eecb8c7df035cdb2f241f8ed0e"
+    },
+    {
+      "path": "glyphs.json",
+      "bytes": 19424,
+      "sha256": "552432e67359fc6cfa65b0e77c6f7e33dc910ccbb961c6af77fc98bd1a0df356"
+    },
+    {
+      "path": "hero-0.png",
+      "bytes": 286914,
+      "sha256": "9474bf931560f73624cc5f1208fe7b0aabb7949e8366be97a72d3b1d4ef3fcb5"
+    },
+    {
+      "path": "hero-1.png",
+      "bytes": 223594,
+      "sha256": "45267b3966dce002f618f345e9f98ac9ad53e623c5659a697bb12e8ab10b4c6c"
+    },
+    {
+      "path": "hero-13.png",
+      "bytes": 253349,
+      "sha256": "2e9ca79a6bff656938cbaa07b9f0433523af303e34a8b02e54e3b800021dd986"
+    },
+    {
+      "path": "hero-2.png",
+      "bytes": 267199,
+      "sha256": "0d9f6576474f45357a74657473eb4c1863c56a773ec7b3cc4ce2373a1a9085bb"
+    },
+    {
+      "path": "icon-templates.json",
+      "bytes": 56264,
+      "sha256": "d650f84a1e49263560b1f9c865cb1160f738deecefb97ad6900d6d725b712c51"
+    },
+    {
+      "path": "icons.js",
+      "bytes": 1440,
+      "sha256": "852dc2c4aeb2c6931c07aa9fc2c0204168ff1be445763aae3db7c0b24c27db77"
+    },
+    {
+      "path": "import-ui.js",
+      "bytes": 18686,
+      "sha256": "2c1f04df77edfc365d889231e7a371c746c76f82514a34390a1a46ae086b0672"
+    },
+    {
+      "path": "import.css",
+      "bytes": 9340,
+      "sha256": "decc80eb35ed87ffe003581810fdb411b724f0c72115b7db8b6e8701880b0e0c"
+    },
+    {
+      "path": "layout.js",
+      "bytes": 35054,
+      "sha256": "62e6b766c5f1034165419e3870d491abc0c740a361f54db3719550408764cd31"
+    },
+    {
+      "path": "model.js",
+      "bytes": 5299,
+      "sha256": "8145e3406e6c41aa912eae3499f0e9d49d33fe811daa7e8f17bc2c65582885cc"
+    },
+    {
+      "path": "models/PP-OCRv6_det_tiny.onnx",
+      "bytes": 1829618,
+      "sha256": "f42c0fbd294d95eac1a550e131b277dac97462c8025fa4b6c3cec1b7894bd3d5"
+    },
+    {
+      "path": "models/PP-OCRv6_rec_small.onnx",
+      "bytes": 21234383,
+      "sha256": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884"
+    },
+    {
+      "path": "resource-icons.json",
+      "bytes": 1687,
+      "sha256": "ef1fffeb462a885bb6cb12ea8ba51554b75a398f6ffa6b9cb0412f52687e7104"
+    },
+    {
+      "path": "resources.js",
+      "bytes": 1949,
+      "sha256": "ba59aa1410fdf586beee8f7aed8e26b456624a594f4225bd52f662e0e0e59062"
+    },
+    {
+      "path": "vendor/dict_small.js",
+      "bytes": 131096,
+      "sha256": "e7dd56cc3e61985e47008186c74f4a2da19d706e03d70b83c308e827db400055"
+    },
+    {
+      "path": "vendor/ort-wasm-simd-threaded.jsep.mjs",
+      "bytes": 47250,
+      "sha256": "7838b4b2e77d6f1a739cd0de800e7f18a089328b365e6af4d416a88a94fd7fd3"
+    },
+    {
+      "path": "vendor/ort-wasm-simd-threaded.jsep.wasm",
+      "bytes": 29520971,
+      "sha256": "5ab8361783822d02a57d1e97cf2514bceb451a628f2b29ae0d7b6e618201ff8f"
+    },
+    {
+      "path": "vendor/ort.min.js",
+      "bytes": 371810,
+      "sha256": "cb76ed9827dd1f2c96fcf902f04aa5a8eb0958b7c6bf8a244b362d06e9104797"
+    },
+    {
+      "path": "worker.js",
+      "bytes": 13578,
+      "sha256": "b665882dc0a9429c14c6ac8fcbc70dfd1380ebe55cb27587184c199cad67a2f4"
+    }
+  ],
+  "sources": {
+    "own": "等级计算/临时车间/识图原型_20261116 当前源码；不是旧web/dist",
+    "icons": "母体A/计算器识图素材/官方Icon；派生模板来源和摘要在icon-templates.json",
+    "runtime": "Copied from own prototype; ORT Web v1.31.1 banner states MIT; upstream notices bundled, version reconciliation pending",
+    "dictionary": "Copied from own prototype; 18708 entries; window binding changed to self; original provenance/license pending",
+    "models": [
+      {
+        "path": "models/PP-OCRv6_det_tiny.onnx",
+        "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/det/PP-OCRv6_det_tiny.onnx"
+      },
+      {
+        "path": "models/PP-OCRv6_rec_small.onnx",
+        "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx"
+      }
+    ],
+    "verification": "Model hashes match installed RapidOCR 3.10.0 default_models.yaml; not a license clearance",
+    "glyphs": "Chinese hour labels, multiplication mark and narrow strokes from supplied screenshot crops, normalized to 128px cells. See 识图优化记录_20261229.md",
+    "resourceIcons": "User material screenshot set index 19, normalized to 32px, upper region grayscale templates"
+  },
+  "totalBytes": 54694809
+}

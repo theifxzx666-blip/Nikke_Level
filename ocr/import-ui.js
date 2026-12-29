@@ -1,0 +1,246 @@
+(function () {
+  'use strict';
+  const base = new URL('./', document.currentScript.src);
+  let worker=null, job=0, candidates=[], image=null, imageURL=null, preview=null, undo=null, dialog, status, list, count, filter, source, applyButton, previewButton, fileInput, undoButton;
+  const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
+  const button=(text,fn)=>{const e=make('button',text);e.type='button';e.addEventListener('click',fn);return e;};
+  function hero(i){
+    const img=make('img',null,'ocr-hero');img.alt='';img.src=new URL('hero-'+i+'.png',base);return img;
+  }
+  function step(n){
+    dialog.dataset.step=n;dialog.scrollTop=0;
+    dialog.querySelector('h2').textContent=['截图导入','核对识别结果','确认填入'][n-1];
+    dialog.querySelector('header img').src=new URL('hero-'+[0,2,13][n-1]+'.png',base);
+    dialog.querySelectorAll('.ocr-steps span').forEach((el,i)=>el.classList.toggle('active',i===n-1));
+  }
+  function message(text,error) {status.textContent=text;status.classList.toggle('ocr-error',!!error);if(error)status.scrollIntoView({block:'center'});}
+  function fields() {
+    const map=new Map();
+    for(const input of document.querySelectorAll('#formSection input.fixed')) {
+      const key=NikkeImportModel.key(input.dataset.label,input.dataset.h);
+      if(map.has(key))throw Error('计算器存在重复字段：'+key);map.set(key,input);
+    }
+    if(map.size!==24)throw Error('计算器小时箱字段尚未就绪，请稍后重试');
+    for(const key of Object.keys(NikkeImportModel.resources)){
+      const input=document.getElementById('f_'+key);
+      if(!input)throw Error('持有量字段尚未就绪');
+      map.set(key,input);
+    }
+    for(const key of Object.keys(NikkeImportModel.progress))map.set(key,document.getElementById('f_'+key));
+    return map;
+  }
+  function snapshot(map) {return Object.fromEntries([...map].map(([k,e])=>[k,e.value]));}
+  function chapter(k){return document.getElementById('f_'+k.split('_')[0]+'_chapter')?.value;}
+  function put(map,c,v){
+    if(c.key.endsWith('_stage'))window.NikkePlannerInventory.setStage(c.key,v,c.chapter);
+    else map.get(c.key).value=v;
+  }
+  function commit(map) {
+    if(!window.NikkePlannerInventory)throw Error('计算器尚未准备完成，请稍后重试');
+    const stored=window.NikkePlannerInventory.commit();
+    for(const [k,e] of map) {
+      if(Object.hasOwn(NikkeImportModel.progress,k)){
+        if(String(stored[k]??'')!==e.value)throw Error('进度保存核对失败');
+        continue;
+      }
+      if(Object.hasOwn(NikkeImportModel.resources,k)){
+        if(String(stored[k]??'').trim()!==e.value.trim())throw Error('持有量保存核对失败：'+k);
+        continue;
+      }
+      const n=stored && stored.fixed && stored.fixed[e.dataset.label] && stored.fixed[e.dataset.label][e.dataset.h];
+      if(Number(n)!==Number(e.value))throw Error('保存后核对失败：'+k);
+      e.classList.toggle('has-val',Number(e.value)>0);
+    }
+    document.dispatchEvent(new CustomEvent('nikke:inventory-imported'));
+  }
+  function stop() {job++;if(worker){worker.terminate();worker=null;}fileInput.disabled=false;dialog.querySelector('[data-cancel]').disabled=true;}
+  function releaseImage() {if(image){image.src='';image=null;}if(imageURL){URL.revokeObjectURL(imageURL);imageURL=null;}source.width=1;source.height=1;}
+  function invalidate() {preview=null;applyButton.disabled=true;dialog.querySelector('[data-diff]').replaceChildren();updateCount();}
+  function updateCount() {
+    const selected=candidates.filter(c=>c.selected).length;
+    count.textContent='已找到 '+candidates.filter(c=>c.progress).length+' 项进度 · '+candidates.filter(c=>c.resource).length+' 项持有量 · '+candidates.filter(c=>c.likely&&!c.resource&&!c.progress).length+' 个小时箱 · 已勾选 '+selected+' 项';
+    previewButton.disabled=selected===0;
+  }
+  function focusSource(rect) {
+    if(!image)return;const scale=Math.min(1,1100/image.naturalWidth,1100/image.naturalHeight);
+    source.width=Math.round(image.naturalWidth*scale);source.height=Math.round(image.naturalHeight*scale);
+    const g=source.getContext('2d');g.drawImage(image,0,0,source.width,source.height);
+    if(rect){g.strokeStyle='#e43f32';g.lineWidth=3;g.strokeRect(rect[0]*scale,rect[1]*scale,rect[2]*scale,rect[3]*scale);}
+  }
+  function render() {
+    list.replaceChildren();
+    const prior=snapshot(fields());
+    for(const c of candidates.filter(c=>filter.checked||c.likely||c.selected)) {
+      const row=make('article',null,'ocr-row');row.dataset.candidate=c.id;
+      const where=c.progress?c.label:c.resource?'持有量 '+c.label:'R'+c.row+'C'+c.col;
+      const crop=make('canvas',null,'ocr-crop');crop.width=180;crop.height=Math.round(180*c.rect[3]/c.rect[2]);
+      crop.getContext('2d').drawImage(image,...c.rect,0,0,180,crop.height);
+      const focus=button('',()=>{focusSource(c.rect);source.closest('details').open=true;source.scrollIntoView({block:'nearest',behavior:'smooth'});});focus.className='ocr-crop-button';focus.setAttribute('aria-label','定位原图 '+where);focus.append(crop);
+      const controls=make('div',null,'ocr-controls');
+      const checkLabel=make('label',null,'ocr-check');const check=make('input');check.type='checkbox';check.checked=c.selected;
+      check.setAttribute('aria-label','确认 '+where);
+      check.addEventListener('change',()=>{c.selected=check.checked;invalidate();});
+      checkLabel.append(check,document.createTextNode('核对无误，选用 '+where));
+      const label=make('select');label.setAttribute('aria-label','箱型');
+      for(const t of ['',...NikkeImportModel.labels]) {const o=make('option',t||'请选择箱型');o.value=t;label.append(o);}label.value=c.label;
+      const hour=make('select');hour.setAttribute('aria-label','小时档');
+      for(const h of ['',...NikkeImportModel.hours]) {const o=make('option',h===''?'请选择小时档':h+' 小时');o.value=String(h);hour.append(o);}hour.value=c.hours==null?'':String(c.hours);
+      const qty=make('input');qty.type='text';qty.inputMode='numeric';qty.value=c.value;qty.placeholder='未读出，请核对';qty.setAttribute('aria-label','数量');qty.autocomplete='off';
+      label.addEventListener('change',()=>{if(c.resource)return;c.label=label.value;invalidate();});
+      hour.addEventListener('change',()=>{c.hours=hour.value===''?null:Number(hour.value);invalidate();});
+      qty.addEventListener('input',()=>{c.value=qty.value;invalidate();});
+      const inputs=make('div',null,'ocr-values');inputs.append(label,hour,qty);
+      if(c.progress){
+        label.remove();hour.remove();inputs.style.gridTemplateColumns='1fr';
+        qty.setAttribute('aria-label',c.label);qty.inputMode=c.progress==='current'?'numeric':'text';
+      }else if(c.resource){
+        label.replaceChildren();
+        for(const [key,name] of Object.entries(NikkeImportModel.resources)){
+          const opt=make('option',name);opt.value=key;label.append(opt);
+        }
+        label.value=c.resource;label.setAttribute('aria-label','资源种类');
+        label.onchange=()=>{c.resource=label.value;c.label=NikkeImportModel.resources[c.resource];check.setAttribute('aria-label','核对无误，选用持有量 '+c.label);invalidate();};
+        hour.remove();inputs.style.gridTemplateColumns='1fr 1fr';
+        qty.inputMode='text';qty.placeholder='例如 1.2M 或 3500';
+      }
+      controls.append(checkLabel,inputs,make('p',c.issues.length?c.issues.join('；'):'请对照裁片确认箱型、时长和数量','ocr-note'));
+      const details=make('details');details.append(make('summary','识别原文'),make('p',c.raw.filter(Boolean).join(' / ')||'未读出文字'));controls.append(details);
+      const summary=make('div',null,'ocr-summary');
+      const name=make('strong'),amount=make('b'),previous=make('small');
+      function refresh(){
+        const key=c.progress||c.resource||(c.label&&c.hours?NikkeImportModel.key(c.label,c.hours):'');
+        name.textContent=(c.label||'待核对')+(c.hours?' · '+c.hours+'小时':'');
+        previous.textContent='原值 '+(prior[key]||'—');
+        amount.textContent=c.value||'待补充';
+      }
+      const edit=button('修改',()=>{
+        const editing=row.classList.toggle('editing');edit.textContent=editing?'收起':'修改';
+        if(editing)qty.focus();refresh();
+      });
+      summary.append(name,previous,amount,edit);
+      if(c.issues.some(t=>/分歧|不同|不一致|不清|疑似|不完整|相近/.test(t))){
+        summary.append(make('small','读数需复核，请点修改查看','ocr-warning'));
+      }controls.prepend(summary);
+      inputs.addEventListener('input',refresh);inputs.addEventListener('change',refresh);refresh();
+      checkLabel.replaceChildren(check);row.append(checkLabel,focus,controls);list.append(row);
+    }
+    updateCount();
+  }
+  async function run(file) {
+    stop();candidates=[];list.replaceChildren();invalidate();releaseImage();
+    if(!file)return;
+    if(!/\.(?:png|jpe?g|webp|bmp)$/i.test(file.name)&&!/^image\/(?:png|jpeg|webp|bmp)$/.test(file.type)){message('请选择PNG、JPG、WebP或BMP截图',true);return;}
+    if(file.size>12*1024*1024){message('图片文件超过12 MiB，请裁图或压缩后重试',true);return;}
+    const token=++job;
+    step(1);dialog.querySelector('.ocr-original').open=false;message('正在读取新截图…');
+    try {
+      imageURL=URL.createObjectURL(file);image=new Image();image.src=imageURL;await image.decode();
+      if(token!==job)return;
+      if(image.naturalWidth*image.naturalHeight>16000000||Math.max(image.naturalWidth,image.naturalHeight)>10000)throw Error('图片超过1600万像素或单边10000像素，请裁出背包区域');
+      focusSource();
+      if(!window.Worker||!window.OffscreenCanvas||!window.createImageBitmap)throw Error('浏览器暂不支持本地识别，请更新浏览器或手动填写');
+      worker=new Worker(new URL('worker.js?v=20261229e',base));
+      fileInput.disabled=true;dialog.querySelector('[data-cancel]').disabled=false;message('正在准备识别…');
+      worker.onmessage=event=>{
+        if(token!==job||event.data.id!==token)return;
+        const result=event.data;
+        if(result.type==='progress')message(result.message);
+        if(result.type==='error'){stop();message(result.message+'。可重新选图重试。',true);}
+        if(result.type==='result'){stop();candidates=result.candidates;render();step(2);dialog.querySelector('.ocr-filter').hidden=!candidates.some(c=>!c.likely);message(result.message);}
+      };
+      worker.onerror=event=>{if(token!==job)return;stop();message('识别引擎加载失败，可重新选图重试：'+(event.message||'浏览器未提供详情'),true);};
+      worker.postMessage({file,id:token});
+    } catch(error) {if(token!==job)return;stop();releaseImage();message(error.message,true);}
+  }
+  function showPreview() {
+    try {
+      const changes=NikkeImportModel.selection(candidates), map=fields();
+      if(!changes.length)throw Error('请先核对并勾选需要导入的项目');
+      for(const c of changes)if(c.key.endsWith('_stage')){
+        c.chapter=chapter(c.key);c.value=window.NikkePlannerInventory.stage(c.key,c.value);
+      }
+      const before=snapshot(map), diff=dialog.querySelector('[data-diff]');diff.replaceChildren();
+      diff.append(make('strong','确认后填入 '+changes.length+' 项，其余 '+(map.size-changes.length)+' 项保持原值'));
+      for(const c of changes)diff.append(make('p',c.label+(c.progress?'':c.hours?' · '+c.hours+'小时':' · 持有量')+'：'+(before[c.key]||'空')+' → '+c.value));
+      step(3);preview={changes,before};applyButton.disabled=false;message('请检查下方变化，再确认填入');
+
+    }catch(error){message(error.message,true);}
+  }
+  function apply() {
+    if(!preview)return;let map,before;
+    try {
+      map=fields();before=snapshot(map);
+      if(preview.changes.some(c=>c.chapter&&chapter(c.key)!==c.chapter)||NikkeImportModel.compare(preview.changes,preview.before,before).length){showPreview();throw Error('表单在预览后发生变化，已更新差异，请再次核对后确认');}
+      for(const c of preview.changes)put(map,c,c.value);
+      try{commit(map);}catch(error){for(const c of preview.changes)put(map,c,before[c.key]);try{commit(map);}catch(rollbackError){throw Error(error.message+'；本地保存恢复失败，请检查存储空间并重新保存表单');}throw error;}
+      undo=preview.changes.map(c=>({...c,old:before[c.key]}));undoButton.disabled=false;
+      const changed=undo.length;invalidate();step(2);render();message('已填入并保存 '+changed+' 项，可关闭后按原入口计算，或撤销本次填入');
+    }catch(error){message(error.message,true);}
+  }
+  function undoImport() {
+    if(!undo)return;
+    try{
+      const map=fields();
+      if(undo.some(c=>map.get(c.key).value!==c.value))throw Error('导入后有字段已被修改，保留你的新值；请手动核对后恢复');
+      for(const c of undo)put(map,c,c.old);
+      try{commit(map);}catch(error){for(const c of undo)put(map,c,c.value);try{commit(map);}catch(ignored){}throw error;}
+      undo=null;undoButton.disabled=true;invalidate();step(2);render();message('已撤销并保存本次填入');
+    }catch(error){message(error.message,true);}
+  }
+  let rulesPromise;
+  function rules() {
+    if(window.NikkeImportModel)return Promise.resolve();
+    if(!rulesPromise)rulesPromise=new Promise((resolve,reject)=>{const s=make('script');s.src=new URL('model.js?v=20261229e',base);s.onload=resolve;s.onerror=()=>{rulesPromise=null;s.remove();reject(Error('识图组件加载失败，请重试'));};document.head.append(s);});
+    return rulesPromise;
+  }
+  async function open() {
+    try {await rules();if(!dialog)buildDialog();step(1);dialog.showModal();dialog.scrollTop=0;message('每次识别一张，截图仅在本机处理。首次需下载约 51 MiB 模型。');}
+    catch(error){window.alert(error.message);}
+  }
+  function buildDialog() {
+    dialog=make('dialog');dialog.id='ocrDialog';dialog.setAttribute('aria-labelledby','ocrTitle');
+    const head=make('header');const title=make('h2','截图导入 · 测试版');title.id='ocrTitle';head.append(title,hero(0),button('关闭',()=>dialog.close()));
+    const steps=make('div',null,'ocr-steps');
+    ['① 选择截图','② 核对结果','③ 确认填入'].forEach(t=>steps.append(make('span',t)));
+    const intro=make('div',null,'ocr-intro');
+    intro.append(make('strong','想导入什么？去这里截图'));
+    for(const [name,path] of [['同步器等级','个人资料 › 前哨基地 › 同步等级'],['普通 / 困难战役','个人资料 › 基本信息 › 进度'],['资源持有量','物品栏 › 材料，或同步器 › 增强'],['小时箱库存','物品栏 › 消耗，保留时长与数量']]){
+      const item=make('div');item.append(make('b',name),make('span',path));intro.append(item);
+    }
+    fileInput=make('input');fileInput.type='file';fileInput.accept='image/png,image/jpeg,image/webp,image/bmp';fileInput.id='ocrFile';
+    fileInput.addEventListener('change',()=>{const file=fileInput.files[0];fileInput.value='';run(file);});
+    const fileLabel=make('label','选择截图（也可拖入或粘贴一张图片）');fileLabel.htmlFor='ocrFile';
+    const cancel=button('取消识别',()=>{stop();message('已取消，可重新选图');});cancel.dataset.cancel='';cancel.disabled=true;
+    const tools=make('div',null,'ocr-tools');fileLabel.textContent='也可拖入或粘贴截图，请保留栏目名和完整数字';
+    const choose=button('＋ 选择截图',()=>fileInput.click());
+    tools.append(choose,fileLabel,fileInput,cancel);
+    status=make('p','等待选择截图','ocr-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+    count=make('p','');filter=make('input');filter.type='checkbox';filter.addEventListener('change',render);
+    const filterLabel=make('label',null,'ocr-check');filterLabel.append(filter,document.createTextNode('显示全部格子（可手动补充未识别项）'));
+    source=make('canvas');source.width=1;source.height=1;source.setAttribute('aria-label','原图定位预览');
+    const original=make('details',null,'ocr-original');original.append(make('summary','查看原图与定位'),source);
+    list=make('div',null,'ocr-list');
+    const diff=make('section',null,'ocr-diff');diff.dataset.diff='';diff.setAttribute('aria-label','导入前后变化');
+    previewButton=button('预览所选变化',showPreview);previewButton.disabled=true;
+    applyButton=button('确认填入并保存',apply);applyButton.disabled=true;
+    undoButton=button('撤销本次填入',undoImport);undoButton.disabled=!undo;
+    const footer=make('footer');footer.append(previewButton,applyButton,undoButton,button('返回修改',()=>{invalidate();step(2);message('请核对后勾选要填入的项目');}));
+    count.className='ocr-count';filterLabel.classList.add('ocr-filter');
+    const bar=make('div',null,'ocr-bar');
+    bar.append(make('strong','英雄侦察完毕！请对照原图勾选'),button('换一张',()=>fileInput.click()));
+    dialog.append(head,steps,tools,intro,status,bar,count,filterLabel,original,list,diff,footer);document.body.append(dialog);
+    dialog.addEventListener('close',()=>{stop();releaseImage();candidates=[];list.replaceChildren();invalidate();});
+    dialog.addEventListener('dragover',e=>{e.preventDefault();});
+    dialog.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.length!==1){message('本轮只支持单张截图，请每次导入一张',true);return;}run(e.dataTransfer.files[0]);});
+    dialog.addEventListener('paste',e=>{if(e.target.matches('input[type=text],textarea'))return;const files=[...e.clipboardData.items].filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile());if(files.length===1){e.preventDefault();run(files[0]);}});
+  }
+  function init(){
+    const form=document.getElementById('formSection');if(!form)return;
+    const entry=make('div',null,'ocr-entry');const openButton=button('开始识别 ›',open);openButton.id='btnInventoryImport';
+    const copy=make('div');copy.append(make('strong','截图导入'),make('span','等级、关卡、资源与箱子'));
+    entry.append(hero(1),copy,openButton);
+    const pair=document.querySelector('#appPlanner .identity');
+    if(pair)pair.before(entry);else form.prepend(entry);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();

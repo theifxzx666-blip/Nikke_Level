@@ -2121,6 +2121,28 @@
       .then(function () {
         renderForm();
         bindEvents();
+        /* OCR batches use the existing local save once, then verify persisted values. */
+        window.NikkePlannerInventory = {
+          stage: function (key, code) {
+            var stages = key === 'normal_stage' ? state.normalStages : state.hardStages;
+            var matches = Object.values(stages).flat().filter(function (v) { return v.split(' ')[0] === code; });
+            if (matches.length !== 1) throw Error('当前关卡表无法唯一匹配 ' + code + '，请核对关卡');
+            return matches[0];
+          },
+          setStage: function (key, section, chapter) {
+            var mode = key.split('_')[0];
+            setVal('f_'+mode+'_chapter', chapterOfSection(section) || chapter);
+            syncStageOptions(mode);
+            setVal('f_'+key, section);
+            syncCurrentBase(false);
+          },
+          commit: function () {
+            onFormChange();
+            var stored = JSON.parse(localStorage.getItem(LS_KEY) || "null");
+            if (!stored) throw new Error("表单未能保存，请检查浏览器存储空间");
+            return stored;
+          }
+        };
         setupMobileForm();
         syncCostFromLevel();
         /* 页面加载先按当前口径重算一次基地与未来基地：隐藏输入框里可能是上次会话存下的旧值

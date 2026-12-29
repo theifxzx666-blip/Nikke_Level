@@ -1,0 +1,97 @@
+/* Pure candidate rules. Suggestions never write the calculator. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.NikkeImportModel = api;
+})(typeof self !== 'undefined' ? self : globalThis, function () {
+  'use strict';
+  const labels = ['芯尘盒', '战斗数据辑盒', '信用点盒', '成长套组'];
+  const hours = [24, 12, 8, 4, 2, 1];
+  const colorLabels = {red: labels[0], blue: labels[1], yellow: labels[2]};
+  function normalize(text) {
+    return String(text == null ? '' : text).replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/\s/g, '');
+  }
+  function count(text) {
+    const s = normalize(text).replace(/^[xX×￥¥艾乂]/, '');
+    if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(s)) return null;
+    const n = Number(s.replace(/,/g, ''));
+    return Number.isSafeInteger(n) && n >= 0 ? n : null;
+  }
+  function hour(text) {
+    const m = /^(\d{1,2})(?:小时|[hH])$/.exec(normalize(text));
+    return m && hours.includes(Number(m[1])) ? Number(m[1]) : null;
+  }
+  function key(label, h) {
+    if (!labels.includes(label) || !hours.includes(Number(h))) throw Error('箱型或小时档不受支持');
+    return label + ':' + Number(h);
+  }
+  const resources={bare_credit:'信用点',bare_battle:'战斗数据辑',bare_dust:'芯尘（红球）'};
+  function amount(text){
+    const s=normalize(text).toUpperCase();
+    const match=/^(\d+|\d{1,3}(?:,\d{3})+)(\.\d+)?([KMB万亿]?)$/.exec(s);
+    if(!match)return null;
+    // Check the decimal places before conversion so a tiny fraction cannot round to zero.
+    const places=({'':0,K:3,M:6,B:9,万:4,亿:8})[match[3]];
+    const fraction=(match[2]||'').slice(1).replace(/0+$/,'');
+    if(fraction.length>places)return null;
+    const expanded=match[1].replace(/,/g,'')+fraction.padEnd(places,'0');
+    if(!Number.isSafeInteger(Number(expanded)))return null;
+    return s.replace(/,/g,'');
+  }
+  const progress={current:'同步器等级',normal_stage:'普通战役',hard_stage:'困难战役'};
+  function profile(lines){
+    const out=[],items=lines.map(l=>({...l.box,t:normalize(l.text).toUpperCase()}));
+    const X=a=>a.x+a.w/2,Y=a=>a.y+a.h/2;
+    function add(key,a,b,value){
+      if(out.some(c=>c.progress===key))return;
+      const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y);
+      out.push({id:key,progress:key,label:progress[key],value,selected:false,likely:true,
+        rect:[x,y,Math.max(a.x+a.w,b.x+b.w)-x,Math.max(a.y+a.h,b.y+b.h)-y],
+        raw:[a.t,b.t],issues:[key==='current'?'请核对当前同步等级':'请核对难度和关卡']});
+    }
+    for(const a of items){
+      if(a.t.endsWith('同步等级')||a.t==='增强'){
+        const right=items.filter(b=>X(b)>X(a)&&Math.abs(Y(b)-Y(a))<a.h*.65).sort((l,r)=>l.x-r.x);
+        const nums=right.filter(b=>/^\d{3,4}$/.test(b.t));
+        const b=a.t==='增强'?(nums.length===2&&+nums[1].t===+nums[0].t+1?nums[0]:null):right.find(b=>/^[I|]?LV\.?\d{3,4}$/.test(b.t));
+        if(b)add('current',a,b,b.t.match(/\d+$/)[0]);
+      }
+      if(a.t==='NORMAL'||a.t==='HARD'){
+        const below=items.filter(b=>Y(b)>Y(a)&&Y(b)-Y(a)<a.h*4&&Math.abs(X(b)-X(a))<Math.max(a.w,b.w)*.45&&/^\d{1,3}[-–—]\d{1,3}$/.test(b.t));
+        if(below.length===1)add(a.t.toLowerCase()+'_stage',a,below[0],below[0].t.replace(/[–—]/,'-'));
+      }
+    }
+    return out;
+  }
+  function selection(candidates) {
+    const changes = [], seen = new Set();
+    for (const c of candidates.filter(c => c.selected)) {
+      if(c.progress){
+        const key=c.progress,value=normalize(c.value);
+        if(!Object.hasOwn(progress,key)||seen.has(key))throw Error('进度字段无效或重复');
+        if(key==='current'?!/^\d{3,4}$/.test(value)||+value<200||+value>1401:!/^\d{1,3}-\d{1,3}$/.test(value))throw Error('请核对同步等级（200–1401）或关卡（章-关）');
+        seen.add(key);changes.push({key,label:progress[key],value,progress:true});continue;
+      }
+      if(c.resource){
+        if(!Object.hasOwn(resources,c.resource))throw Error('不支持的持有量字段');
+        const value=amount(c.value);
+        if(value===null)throw Error('请核对'+resources[c.resource]+'持有量及单位');
+        if(seen.has(c.resource))throw Error('同一资源有多个持有量，请只保留一个');
+        seen.add(c.resource);
+        changes.push({key:c.resource,label:resources[c.resource],value,candidateId:c.id});
+        continue;
+      }
+      const field = key(c.label, c.hours);
+      const value = count(c.value);
+      if (value === null) throw Error('请填写完整的非负整数数量（R' + c.row + 'C' + c.col + '）');
+      if (seen.has(field)) throw Error('同一箱型和小时档选中了多格，请先核对并只保留一格：' + field);
+      seen.add(field);
+      changes.push({key:field, label:c.label, hours:Number(c.hours), value:String(value), candidateId:c.id});
+    }
+    return changes;
+  }
+  function compare(changes, before, current) {
+    return changes.filter(c => !Object.prototype.hasOwnProperty.call(current,c.key) || before[c.key] !== current[c.key]).map(c => c.key);
+  }
+  return {profile,progress,resources,amount,labels, hours, colorLabels, normalize, count, hour, key, selection, compare};
+});

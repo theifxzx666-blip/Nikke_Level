@@ -1,0 +1,43 @@
+const assert=require('assert/strict'),fs=require('fs');
+const M=require('./ocr/model.js');
+for(const s of ['0','x0','０','×6,738'])assert.equal(M.count(s),s.includes('738')?6738:0);
+for(const s of ['',null,'1.2','1.2M','-1','2/50','x65B','12,34','9007199254740992'])assert.equal(M.count(s),null,String(s));
+for(const h of [1,2,4,8,12,24])assert.equal(M.hour(h+'小时'),h);
+for(const s of ['3小时','24','240小时','x12','1小时9'])assert.equal(M.hour(s),null);
+const labels=['芯尘盒','战斗数据辑盒','信用点盒','成长套组'];
+const hours=[1,2,4,8,12,24];
+const candidates=labels.flatMap((label,i)=>hours.map((hours,j)=>({label,hours,value:String(i*6+j),selected:true,id:i+':'+j})));
+assert.equal(M.selection(candidates).length,24);
+assert.equal(M.selection([{...candidates[0],value:'0'}])[0].value,'0');
+assert.equal(M.selection([{...candidates[0],selected:false,value:''}]).length,0);
+assert.throws(()=>M.selection([{...candidates[0],value:''}]),/非负整数/);
+assert.throws(()=>M.selection([{...candidates[0],label:'方舟'}]),/不受支持/);
+assert.throws(()=>M.selection([candidates[0],candidates[0]]),/多格/);
+for(const file of ['index.html','mobile.html']){
+ const html=fs.readFileSync(file,'utf8');
+ // Read field attributes independently of the production adapter.
+ const inputs=[...html.matchAll(/<input[^>]*class="fixed"[^>]*>/g)].map(m=>m[0]);
+ assert.equal(inputs.length,24,file);
+ for(const label of labels)for(const h of hours)assert.equal(inputs.filter(t=>t.includes('data-label="'+label+'"')&&t.includes('data-h="'+h+'"')).length,1,file+label+h);
+ assert.ok(html.includes('ocr/import-ui.js'),file);
+}
+const changes=M.selection([candidates[0]]), key=changes[0].key;
+assert.deepEqual(M.compare(changes,{[key]:'1'},{[key]:'1'}),[]);
+assert.deepEqual(M.compare(changes,{[key]:'1'},{[key]:'2'}),[key]);
+for(const [raw,expected] of [['0','0'],['49,475','49475'],['１７１２９Ｋ','17129K'],['1.2m','1.2M'],['0.001K','0.001K'],['3万','3万'],['2亿','2亿'],['1B','1B']])assert.equal(M.amount(raw),expected);
+for(const raw of ['',null,'-4','1/2','1.5','12,34','1e3','K','325KK','0.0001K','0.00000001','9007199254741K','必要14000'])assert.equal(M.amount(raw),null,String(raw));
+const held=['bare_credit','bare_battle','bare_dust'].map((resource,i)=>({resource,value:['11221K','10553K','49475'][i],selected:true,id:'r'+i}));
+assert.equal(M.selection([...held,...candidates]).length,27);
+assert.throws(()=>M.selection([held[0],held[0]]),/多个持有量/);
+assert.throws(()=>M.selection([{...held[0],resource:'constructor'}]),/不支持/);
+assert.throws(()=>M.selection([{...held[0],value:''}]),/持有量及单位/);
+for(const file of ['index.html','mobile.html'])for(const {resource} of held)assert.equal(fs.readFileSync(file,'utf8').split('id="f_'+resource+'"').length,2);
+console.log('inventory import: held resources,  strict quantities, 24 mappings, zero, partial updates, conflicts passed');
+
+const line=(text,x,y)=>({text,box:{x,y,w:80,h:25}});
+const results=M.profile([line('Lv636',0,0),line('同步等级',0,120),line('ILv550',210,120),line('NORMAL',0,190),line('HARD',110,190),line('42-44',0,235),line('36-37',110,235),line('768层',230,235)]);
+assert.deepEqual(results.map(c=>[c.progress,c.value]),[['current','550'],['normal_stage','42-44'],['hard_stage','36-37']]);
+assert.equal(M.selection(results).length,0);
+assert.equal(M.profile([line('增强',0,0),line('550',110,0),line('551',220,0)])[0].value,'550');
+assert.equal(M.profile([line('增强',0,0),line('551',220,0),line('Lv636',0,100)]).length,0);
+for(const value of ['199','1402','550K'])assert.throws(()=>M.selection([{...results[0],selected:true,value}]));
