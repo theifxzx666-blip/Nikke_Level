@@ -77,13 +77,15 @@ function buildHarness(seed) {
     URL: { createObjectURL: function () { return "blob:x"; }, revokeObjectURL: function () {} },
     FileReader: function () {}
   };
+  ctx.addEventListener = function () {};
+  ctx.location = { protocol: 'https:' };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
 
   var html = fs.readFileSync(path.join(__dirname, "mod_stats.html"), "utf8");
   var re = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g;
   var m, src = "";
-  while ((m = re.exec(html))) src += m[1] + "\n";
+  while ((m = re.exec(html))) src += m[1] + "\n;\n";
   src += "\n;globalThis.__T = {" +
     "normalizeRecord:normalizeRecord, computeStats:computeStats," +
     "bossDayExpectation:bossDayExpectation, bossRunExpectation:bossRunExpectation," +

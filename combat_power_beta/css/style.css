@@ -3,9 +3,8 @@
  *  档位配色对齐游戏内：1~11 阶默认色 · 12~14 阶蓝字 · 15 阶黑底白字 */
 @font-face{
   font-family:"MaiYuan";
-  src:url("assets/fonts/maiyuan-subset.woff2") format("woff2"),
-      url("../assets/fonts/maiyuan-subset.woff2") format("woff2"),
-      url("assets/fonts/maiyuan-subset.ttf") format("truetype"),
+  src:url("../assets/fonts/maiyuan-subset.woff2") format("woff2"),
+
       url("../assets/fonts/maiyuan-subset.ttf") format("truetype");
   font-weight:normal;font-style:normal;font-display:swap;
 }

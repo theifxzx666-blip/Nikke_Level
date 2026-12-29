@@ -100,13 +100,13 @@
 
   function siteUrl(line, params) {
     var u = SITES[line].url;
-    if (!params) return u;
+    if (!params) return u + location.hash;
     var extra = [];
     for (var k in params) {
       if (params.hasOwnProperty(k) && params[k]) extra.push(k + "=" + encodeURIComponent(params[k]));
     }
-    if (!extra.length) return u;
-    return u + (u.indexOf("?") < 0 ? "?" : "&") + extra.join("&");
+    if (!extra.length) return u + location.hash;
+    return u + (u.indexOf("?") < 0 ? "?" : "&") + extra.join("&") + location.hash;
   }
 
   /* ---------------- 阶段 1：首屏前判定 ---------------- */

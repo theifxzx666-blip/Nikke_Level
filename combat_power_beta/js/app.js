@@ -1,3 +1,812 @@
+(function(){const module={exports:{}};
+/*
+MIT License
+
+Copyright (c) 2024 zbxzbx98
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Source: https://github.com/zbxzbx98/zbxzbx98.github.io/blob/d796a62ed77b98d9b907a7173daa312cd097e1db/src/affix_solver.js
+*/
+'use strict'
+
+/**
+ * 随机装备洗词条最优策略求解器
+ *
+ * 主入口：
+ *
+ *   solve(currentState, target, options?)
+ *
+ * 示例：
+ *
+ *   const result = solve(
+ *     '0gj11,1uy11,0wd0',
+ *     'gj13,uy13,dr13'
+ *   );
+ *
+ *   console.log(result.cost);
+ *   console.log(result.action);
+ *
+ * 当前状态格式：
+ *
+ *   0gj11,1uy11,0wd0
+ *
+ * 每个栏位：
+ *
+ *   [锁定状态][词条代号][阶数]
+ *
+ *   0 = 未锁
+ *   1 = 石头永久锁
+ *
+ * 目标格式：
+ *
+ *   gj13,uy13,dr13
+ *
+ * 表示：
+ *
+ *   攻击力 >= 13
+ *   优越代码伤害 >= 13
+ *   最大装弹数 >= 13
+ *
+ * options.p（可选，默认 0.1）：
+ *
+ *   秘钥使用概率阈值。秘钥策略下，只有当本次洗练有超过 p 的概率
+ *   到达一个“更优”的状态时才允许使用秘钥锁；否则回退到石头锁动作
+ *   （p=1 时秘钥策略退化为全石头策略）。
+ *
+ * 返回：
+ *
+ * {
+ *   cost: "全石头期望/允许秘钥后的石头期望-秘钥期望",
+ *   action: "s1,s2,xg",
+ *
+ *   // 如果需要先免费解除已有永久锁，会列在这里
+ *   preUnlock: [1],
+ *
+ *   // 允许秘钥策略中新增加的秘钥锁
+ *   keyLockSlots: [2],
+ *
+ *   stoneOnlyAction: "...",
+ *   stoneOnlyPreUnlock: [...],
+ *
+ *   expected: {
+ *      stoneOnly: ...,
+ *      withKeysStone: ...,
+ *      withKeysKeys: ...
+ *   }
+ * }
+ */
+
+const EFFECT = {
+  uy: '优越',
+  gj: '攻击',
+  bs: '暴伤',
+  fy: '防御',
+  xl: '蓄伤',
+  xs: '蓄速',
+  bj: '暴率',
+  mz: '命中',
+  dr: '装弹',
+}
+const weight = (name) => (['uy', 'gj', 'bs', 'fy'].includes(name) ? 10 : 12)
+const frequency = (tier) => (tier <= 5 ? 12 : tier <= 10 ? 7 : 1)
+const rate = [1, 0.5, 0.3]
+const pop = [0, 1, 1, 2, 1, 2, 2, 3]
+const prices = [0, 2, 5] // 累计石锁价格，秘钥为十倍
+const masks = Array.from({ length: 8 }, (_, occupied) =>
+  [0, 1, 2, 3, 4, 5, 6].filter((mask) => !(mask & ~occupied)),
+)
+const bits = (mask) => [1, 2, 3].filter((i) => mask & (1 << (i - 1)))
+const fmt = (x, digits) => String(Number(x.toFixed(digits)))
+
+function parse(current, target, sum) {
+  const used = new Set()
+  const targets = target.trim()
+    ? target.split(',').map((token) => {
+        const match = token.trim().match(/^((?:uy|gj|bs|fy|xl|xs|bj|mz|dr)+)(\d+)$/)
+        if (!match) throw Error('非法目标词条: ' + token)
+        const names = match[1].match(/../g)
+        const req = +match[2]
+        for (const name of names) {
+          if (used.has(name)) throw Error('目标词条重复: ' + name)
+          used.add(name)
+        }
+        const limit = sum ? 15 * Math.min(3, names.length) : 15
+        if (req < 1 || req > limit) throw Error('目标阶数必须为 1..' + limit + ': ' + token)
+        return { names, req, sum: sum && names.length > 1 }
+      })
+    : []
+  if (targets.reduce((n, t) => n + Math.ceil(t.req / 15), 0) > 3) throw Error('装备只有 3 个栏位。')
+  if (targets.length === 3) {
+    // 三个不同目标各需一栏，无法由同一目标的多成员一起达标。
+    for (const t of targets) t.sum = false
+  }
+  used.clear()
+  let lock = 0
+  const slots = current.split(',').map((token, i) => {
+    const match = token.trim().match(/^([01])(wd|uy|gj|bs|fy|xl|xs|bj|mz|dr)(\d+)$/)
+    if (!match) throw Error('非法栏位: ' + token)
+    const name = match[2],
+      tier = +match[3]
+    if (name === 'wd' ? tier !== 0 : tier < 1 || tier > 15) throw Error('非法阶数: ' + token)
+    if (name !== 'wd') {
+      if (used.has(name)) throw Error('当前装备存在重复词条: ' + name)
+      used.add(name)
+      if (+match[1]) lock |= 1 << i
+    }
+    return { name, tier }
+  })
+  if (slots.length !== 3) throw Error('当前装备必须恰好 3 个栏位。')
+  if (lock === 7) throw Error('系统最多只能锁 2 个栏位。')
+  return { slots, lock, targets }
+}
+
+// 一个状态只存三栏编号和锁掩码。只合并同目标、同权重的可交换成员。
+// 单件目标按“任一达标”分组，角色合并目标按各成员的阶数相加。
+function buildShapes(input, globalRules, level, options) {
+  const { slots, targets } = input
+  const groups = []
+  const codes = [{ id: 0, group: 0, label: '空', mass: 1, target: -1 }]
+  for (const name of Object.keys(EFFECT)) {
+    const target = targets.findIndex((t) => t.names.includes(name))
+    const w = weight(name)
+    let g = groups.find((x) => x.target === target && x.w === w)
+    if (!g) {
+      g = { id: groups.length + 1, names: [], target, w, classes: [] }
+      groups.push(g)
+    }
+    g.names.push(name)
+  }
+  for (const g of groups) {
+    const t = targets[g.target]
+    const label = t ? g.names.map((n) => EFFECT[n]).join('或') : '其他' + g.w + '%'
+    // 同一阶出现率相同且对达标条件等价，排除旧阶后的转移也相同。
+    // 大型合并目标按下界计贡献，保留实际起点和达标分界，避免高估。
+    const cuts = new Set([1])
+    if (t) {
+      for (const boundary of t.thresholds || [t.req]) cuts.add(boundary)
+      if (t.sum) for (const slot of slots) if (g.names.includes(slot.name)) cuts.add(slot.tier)
+      if (level < 3) {
+        if (globalRules && t.req !== 1) {
+          cuts.add(6)
+          cuts.add(11)
+        }
+        if (t.sum) {
+          if (level < 2) {
+            const step = level === 0 ? 1 : 3
+            for (let i = 1; i < Math.min(16, t.req); i += step) cuts.add(i)
+          }
+        }
+      }
+      if (t.req > 15) {
+        cuts.add(15)
+        cuts.add(Math.ceil(t.req / Math.ceil(t.req / 15)))
+      }
+    }
+    let c
+    for (let i = 1; i <= 15; i++) {
+      if (cuts.has(i)) {
+        c = { id: codes.length, group: g.id, target: g.target, low: i, mass: 0 }
+        g.classes.push(c)
+        codes.push(c)
+      }
+      c.high = i
+      c.mass += frequency(i)
+    }
+    for (const cls of g.classes) {
+      cls.label = t ? label + cls.low + (cls.high === cls.low ? '' : '–' + cls.high) + '阶' : label
+      cls.mass /= 100
+    }
+  }
+  const initial = slots.map((slot) => {
+    if (!slot.tier) return 0
+    const g = groups.find((group) => group.names.includes(slot.name))
+    return g.classes.find((c) => c.low <= slot.tier && slot.tier <= c.high).id
+  })
+  // 先计数，再分配数组。排除同一成员在两栏或三栏中重复出现的组合。
+  const n = codes.length - 1
+  let count = n * (1 + n) ** 2
+  for (const g of groups) {
+    const k = g.classes.length
+    if (g.names.length === 1) count -= (2 + 3 * n) * k * k - 2 * k ** 3
+    if (g.names.length === 2) count -= k ** 3
+  }
+  if (!initial[0])
+    count += initial.reduce((v, x) => (x ? v * groups[codes[x].group - 1].classes.length : v), 1)
+  if (count > 4300) return null
+  if (level < 2 && count > options.sumLimit && targets.some((t) => t.sum)) return null
+  if (options.acceptSize && !options.acceptSize(count, level)) return false
+  const shapes = []
+  let start = -1
+  const left = [3, ...groups.map((g) => g.names.length)]
+  const a = [0, 0, 0]
+  function visit(i) {
+    if (i < 3) {
+      for (const c of codes) {
+        if (!left[c.group]) continue
+        // 第一栏空只能来自输入，之后只有洗数值才能保持这个效果组合。
+        if (i === 0 && !c.id && initial[0]) continue
+        if ((i ? a[0] === 0 : !c.id) && c.group !== codes[initial[i]].group) continue
+        a[i] = c.id
+        left[c.group]--
+        if (!visit(i + 1)) return false
+        left[c.group]++
+      }
+      return true
+    }
+    const values = targets.map((t, j) => {
+      let v = 0
+      for (const x of a) if (codes[x].target === j) v = t.sum ? v + codes[x].low : Math.max(v, codes[x].low)
+      return v
+    })
+    // 当前件可随时停手。每个出口给出该件最低贡献和改洗剩余装备的成本。
+    // 两种资源策略独立选择出口，满足多个条件时不能平均或重复计算。
+    let exitStone, exitKey
+    if (input.exits) {
+      for (const exit of input.exits) {
+        if (!exit.need.every((x, j) => values[j] >= x)) continue
+        if (!exitStone || exit.stone < exitStone.stone) exitStone = exit
+        if (
+          !exitKey ||
+          exit.keyStone < exitKey.keyStone - 1e-9 ||
+          (Math.abs(exit.keyStone - exitKey.keyStone) <= 1e-9 && exit.keys < exitKey.keys)
+        )
+          exitKey = exit
+      }
+    }
+    const goal = input.exits ? exitStone?.stone === 0 : targets.every((t, j) => values[j] >= t.req)
+    if (a.every((x, k) => x === initial[k])) start = shapes.length
+    const occ = (a[0] ? 1 : 0) | (a[1] ? 2 : 0) | (a[2] ? 4 : 0)
+    shapes.push({ index: shapes.length, a: a.slice(), occ, goal, exitStone, exitKey, blocks: [] })
+    return shapes.length <= 4300
+  }
+  if (!visit(0)) return null
+  return { shapes, codes, groups, start, level }
+}
+
+// 固定保护掩码和洗法后，所有起点共用一个结果表。表中只存每个结果的
+// 无条件概率，原阶排除在访问时计算。空间随状态数而非转移条数增长。
+function buildBlocks(model, globalRules) {
+  const { shapes, codes, groups } = model
+  const B = codes.length
+  const tables = Array.from({ length: 14 }, () => new Map())
+  const byGroup = [null, ...groups]
+  const group = Int16Array.from(codes, (c) => c.group)
+  const count = [0, ...groups.map((g) => g.names.length)]
+  const delta = new Float64Array(B * B)
+  for (const old of codes) {
+    if (!globalRules || old.target < 0) continue
+    for (const next of byGroup[old.group].classes) {
+      // 同成员的条件概率 / 边缘概率 - 1。粗分组仅用于超大组合。
+      let prob = 0
+      for (let t = old.low; t <= old.high; t++) {
+        const p = frequency(t) / 100
+        prob += ((p / old.mass) * (next.mass - (old === next ? p : 0))) / (1 - p)
+      }
+      delta[old.id * B + next.id] = Math.max(-1, prob / next.mass - 1)
+    }
+  }
+  const repeated = groups.some((g) => g.target >= 0 && g.names.length > 1)
+  for (const s of shapes) {
+    const { a } = s
+    for (const protect of masks[s.occ]) {
+      for (let sz = 0; sz <= 1; sz++) {
+        const d = protect * 2 + sz
+        if (sz && !a.some((x, i) => codes[x].target >= 0 && !((protect >> i) & 1))) continue
+        let sig = 0
+        const left = count.slice()
+        let w = 100
+        for (let i = 0; i < 3; i++) {
+          const fixed = (protect >> i) & 1,
+            g = group[a[i]]
+          sig = sig * (B + 1) + (fixed ? a[i] : sz ? g : 0)
+          if (fixed) {
+            left[g]--
+            w -= byGroup[g].w
+          }
+        }
+        let block = tables[d].get(sig)
+        if (!block) {
+          block = { rows: [], free: left.slice() }
+          tables[d].set(sig, block)
+        }
+        s.blocks[d] = block
+        let p = 1,
+          blank = 1
+        for (let i = 0; i < 3; i++) {
+          if ((protect >> i) & 1) continue
+          const c = codes[a[i]]
+          if (!sz) {
+            if (!c.id) {
+              p *= 1 - rate[i]
+              blank *= 1 - rate[i]
+              continue
+            }
+            const g = byGroup[c.group]
+            const hit = (rate[i] * left[c.group]-- * g.w) / w
+            p *= hit
+            blank *= hit
+            if (c.target >= 0 && (c.low > 11 || c.high < 11)) blank = 0
+            w -= g.w
+          }
+          p *= c.mass
+        }
+        s.base ??= new Float64Array(14)
+        s.base[d] = p
+        if (!d) s.blank = blank
+        block.rows.push(s.index)
+      }
+    }
+  }
+  // 多个同权重的合并成员同时重现时，匹配事件不独立。按无放回
+  // 匹配 k 个指定成员的概率 1/(n*(n-1)*...) 展开，最多三栏。
+  function mergedRatio(a, block, x, y, z) {
+    const i = group[a[0]],
+      j = group[a[1]],
+      k = group[a[2]]
+    const n = block.free[i],
+      m = block.free[j],
+      l = block.free[k]
+    const u = x ? x / n : 0,
+      v = y ? y / m : 0,
+      w = z ? z / l : 0
+    const uv = u && v ? (u * y) / (m - (i === j)) : 0
+    const uw = u && w ? (u * z) / (l - (i === k)) : 0
+    const vw = v && w ? (v * z) / (l - (j === k)) : 0
+    const uvw = uv && w ? (uv * z) / (l - (i === k) - (j === k)) : 0
+    return Math.max(0, 1 + u + v + w + uv + uw + vw + uvw)
+  }
+  return function probability(s, t, d) {
+    if (!s.occ) return t.blank
+    const base = t.base[d]
+    if (!globalRules || !base) return base
+    const a = s.a,
+      b = t.a
+    const x = d & 2 ? 0 : delta[a[0] * B + b[0]]
+    const y = d & 4 ? 0 : delta[a[1] * B + b[1]]
+    const z = d & 8 ? 0 : delta[a[2] * B + b[2]]
+    if (repeated && !(d & 1)) return base * mergedRatio(a, s.blocks[d], x, y, z)
+    return base * (1 + x) * (1 + y) * (1 + z)
+  }
+}
+
+// 同栏位、不同永久锁集合之间的前置费用。策略穷举所有保护集合，
+// 包括免费解除旧锁。双新增锁允许混用，按模拟器先石锁再秘钥锁计费。
+const plans = masks.map((valid) =>
+  valid.map((lock) => {
+    const actions = []
+    for (const protect of valid) {
+      const kept = protect & lock
+      const buy = prices[pop[protect]] - prices[pop[kept]]
+      for (let d = protect * 2; d <= protect * 2 + 1; d++) {
+        const wash = 1 + pop[protect]
+        actions.push({ d, keep: protect, stone: wash + buy, key: 0 })
+        if (buy) actions.push({ d, keep: kept, stone: wash, key: buy * 10 })
+        if (buy === 5) {
+          for (const keep of [1, 2, 4]) {
+            if (protect & keep) actions.push({ d, keep, stone: wash + 2, key: 30 })
+          }
+        }
+      }
+    }
+    // 每个原锁集合至多 24 个秘钥动作，一位记录一个固定门槛判断。
+    let bit = 1
+    for (const a of actions) {
+      if (!a.key) continue
+      a.bit = bit
+      bit *= 2
+    }
+    return actions
+  }),
+)
+
+// 只为“永久锁是保护集合的子集”的组合分配累加器。
+// 全石头每种三栏状态 14 项，含秘钥 38 项，避免为 7 × 14 项全部留内存。
+const accumulator = masks[7].map(() => new Int8Array(14))
+let keyStride = 0
+for (const lock of masks[7]) {
+  for (let d = 0; d < 14; d++) {
+    if (((d >> 1) & lock) === lock) accumulator[lock][d] = keyStride++
+  }
+}
+
+// 原地洗练允许拒绝较差结果。按后续成本升序确定状态，增量计算
+// (洗练费用 + Σ已接受 pV) / Σ已接受 p。单独购锁/解锁只用于初值，
+// 最终必须回到原动作集合校正。堆中每个状态至多出现一次。
+function initialize(shapes, probability, ref, p, V, K, better, scratch) {
+  const n = V.length
+  const heap = new Int32Array(n),
+    pos = new Int32Array(n).fill(-1)
+  const stride = ref ? keyStride : 14
+  const capacity = shapes.length * stride
+  // 同一次请求内，全石头、秘钥以及其他候选串行复用，结果不引用这块内存。
+  const length = (ref ? 3 : 2) * capacity
+  if (!scratch.buffer || scratch.buffer.length < length) {
+    scratch.buffer = new Float64Array(length)
+  } else {
+    scratch.buffer.fill(0, 0, length)
+  }
+  const sum = scratch.buffer.subarray(0, capacity)
+  const mass = scratch.buffer.subarray(capacity, 2 * capacity)
+  const keys = ref ? scratch.buffer.subarray(2 * capacity, length) : null
+  let size = 0
+  // 堆与动作选择使用相同的浮点并列规则，避免先确定石耗相等但秘钥更多的状态。
+  const less = (u, v) => better(V[u], K[u], V[v], K[v])
+  function place(i, u) {
+    heap[i] = u
+    pos[u] = i
+  }
+  function offer(u, v, k) {
+    if (pos[u] === -2 || !better(v, k, V[u], K[u])) return
+    V[u] = v
+    K[u] = k
+    let i = pos[u] < 0 ? size++ : pos[u]
+    while (i > 0) {
+      const parent = (i - 1) >> 1
+      if (!less(u, heap[parent])) break
+      place(i, heap[parent])
+      i = parent
+    }
+    place(i, u)
+  }
+  for (const s of shapes) {
+    if (!s.occ) continue
+    for (const lock of masks[s.occ]) {
+      const id = s.index * 7 + lock
+      if (s.goal) {
+        offer(id, 0, 0)
+        continue
+      }
+      if (s.exitStone) {
+        if (ref) offer(id, s.exitKey.keyStone, s.exitKey.keys)
+        else offer(id, s.exitStone.stone, 0)
+      }
+      for (const protect of masks[s.occ]) {
+        if ((protect & lock) !== lock) continue
+        const price = 10 * (prices[pop[protect]] - prices[pop[lock]])
+        if (price && (!ref || p === 1)) continue
+        for (let d = protect * 2; d <= protect * 2 + 1; d++) {
+          const block = s.blocks[d]
+          if (!block) continue
+          const a = s.index * stride + (ref ? accumulator[lock][d] : d)
+          if (price) {
+            let chance = 0
+            const bound = ref[id] - 1e-11 * Math.max(1, ref[id])
+            for (const t of block.rows) {
+              if (ref[t * 7 + lock] < bound) chance += probability(s, shapes[t], d)
+            }
+            if (chance <= p + 1e-14) continue
+            keys[a] = price
+          }
+          sum[a] = 1 + pop[protect]
+        }
+      }
+    }
+  }
+  while (size) {
+    const u = heap[0],
+      last = heap[--size]
+    let i = 0
+    while (2 * i + 1 < size) {
+      let next = 2 * i + 1
+      if (next + 1 < size && less(heap[next + 1], heap[next])) next++
+      if (!less(heap[next], last)) break
+      place(i, heap[next])
+      i = next
+    }
+    if (size) place(i, last)
+    pos[u] = -2
+    const target = shapes[Math.floor(u / 7)],
+      lock = u % 7
+    for (const mask of masks[target.occ]) {
+      const id = target.index * 7 + mask
+      if (pos[id] !== -2) offer(id, V[u] + prices[pop[lock]] - prices[pop[lock & mask]], K[u])
+    }
+    for (let d = 0; d < 14; d++) {
+      if (!target.blocks[d] || ((d >> 1) & lock) !== lock || (!ref && d >> 1 !== lock)) continue
+      const offset = ref ? accumulator[lock][d] : d
+      for (const row of target.blocks[d].rows) {
+        const id = row * 7 + lock,
+          a = row * stride + offset
+        if (pos[id] === -2 || !sum[a]) continue
+        const q = probability(shapes[row], target, d)
+        if (!q) continue
+        mass[a] += q
+        sum[a] += q * V[u]
+        if (keys) keys[a] += q * K[u]
+        offer(id, sum[a] / mass[a], keys ? keys[a] / mass[a] : 0)
+      }
+    }
+  }
+}
+
+// 每次扫描对同一内容只算一次 (保留锁集合,保护集合,洗法) 的期望，
+// 再给不同原锁状态复用。保留状态与起点相同时解析消去自环。
+function optimize(model, probability, input, options, ref) {
+  const { shapes } = model
+  const p = options.p >= 0 && options.p <= 1 && typeof options.p === 'number' ? options.p : 0.1
+  const V = new Float64Array(shapes.length * 7).fill(Infinity),
+    K = new Float64Array(V.length)
+  const eps = options.tieEps ?? 1e-11
+  function better(v, k, w, l) {
+    const tol = eps * Math.max(1, v, w)
+    return w === Infinity || v < w - tol || (Math.abs(v - w) <= tol && k < l - eps * Math.max(1, k, l))
+  }
+  initialize(shapes, probability, ref, p, V, K, better, options.scratch || {})
+  const sums = new Float64Array(98),
+    keys = new Float64Array(98),
+    mass = new Float64Array(98)
+  const active = new Uint8Array(98)
+  let iterations = 0,
+    residual
+  // 混锁先扣永久锁，不能把购锁本身当成洗出更好结果。
+  const gateLimit = (id, retained) => {
+    const v = Math.min(ref[id], ref[retained])
+    return v - eps * Math.max(1, v)
+  }
+  // 先校正剩余成本低的状态，让它们在同一轮就能被前驱使用。
+  const ordered = shapes.slice().sort((a, b) => V[a.index * 7] - V[b.index * 7])
+  const blocked = ref ? new Uint32Array(V.length) : null
+  const choices = new Array(V.length)
+  do {
+    residual = 0
+    for (const s of ordered) {
+      if (s.goal) continue
+      active.fill(0)
+      const offset = s.index * 7
+      const valid = masks[s.occ]
+      for (let index = 0; index < valid.length; index++) {
+        const id = offset + valid[index]
+        let best = (ref ? s.exitKey?.keyStone : s.exitStone?.stone) ?? Infinity
+        let bestKeys = ref ? (s.exitKey?.keys ?? Infinity) : 0
+        let chosen
+        for (const a of plans[s.occ][index]) {
+          const { d, keep, key } = a,
+            block = s.blocks[d]
+          if (!block || (key && (!ref || p === 1 || blocked[id] & a.bit))) continue
+          const b = keep * 14 + d,
+            retained = offset + keep
+          if (key && !iterations) {
+            const bound = gateLimit(id, retained)
+            let chance = 0
+            for (const row of block.rows) {
+              if (ref[row * 7 + keep] < bound) chance += probability(s, shapes[row], d)
+              if (chance > p + 1e-14) break
+            }
+            if (chance <= p + 1e-14) {
+              blocked[id] |= a.bit
+              continue
+            }
+          }
+          if (!active[b]) {
+            let den = 0,
+              value = 0,
+              token = 0
+            const cap = V[retained],
+              cost = K[retained]
+            for (const row of block.rows) {
+              const next = row * 7 + keep
+              if (s.occ && !better(V[next], K[next], cap, cost)) continue
+              const q = probability(s, shapes[row], d)
+              if (!q) continue
+              den += q
+              value += q * V[next]
+              token += q * K[next]
+            }
+            active[b] = 1
+            mass[b] = den
+            sums[b] = value
+            keys[b] = token
+          }
+          let v = sums[b] + a.stone,
+            k = keys[b] + key
+          if (id === retained) {
+            if (mass[b] < 1e-14) continue
+            v /= mass[b]
+            k /= mass[b]
+          } else {
+            v += (1 - mass[b]) * V[retained]
+            k += (1 - mass[b]) * K[retained]
+          }
+          if (better(v, k, best, bestKeys)) {
+            best = v
+            bestKeys = k
+            chosen = a
+          }
+        }
+        if (!Number.isFinite(best)) throw Error('当前分配无法达成，请检查目标。')
+        // 空装只可能是起点，首洗必出第一栏，没有转移会回到空装。
+        if (s.occ) residual = Math.max(residual, Math.abs(best - V[id]), Math.abs(bestKeys - K[id]))
+        V[id] = best
+        K[id] = bestKeys
+        choices[id] = chosen
+      }
+    }
+    iterations++
+    if (iterations >= (options.maxIterations ?? 500) && residual > 1e-8) throw Error('洗练策略未收敛。')
+  } while (residual > Math.max(1e-8, options.epsilon ?? 0))
+  return { V, K, ref, gateLimit, choices, iterations, better }
+}
+
+// 按“洗出什么”列出原始结果；是否应用由本轮结算后的锁状态决定。
+function forecast(rows, baseline, forced) {
+  rows.sort((a, b) => b.probability - a.probability)
+  let improved = 0,
+    done = 0,
+    best = null,
+    bestProbability = 0
+  for (const row of rows) {
+    if (row.remaining === 0) done += row.probability
+    if (row.remaining < baseline - 1e-8) {
+      improved += row.probability
+      if (!best || row.remaining < best.remaining - 1e-8) {
+        best = row
+        bestProbability = row.probability
+      } else if (Math.abs(row.remaining - best.remaining) < 1e-8) bestProbability += row.probability
+    }
+  }
+  return { rows, improved, done, best, bestProbability, baseline, forced }
+}
+
+function describe(run, input, model, probability, preview) {
+  const root = model.start * 7 + input.lock
+  const a = run.choices[root]
+  if (!a) return { action: '', unlock: [], newLocks: [] }
+  const protect = a.d >> 1
+  const newLocks = bits(protect & ~a.keep)
+  const tokens = [...bits(a.keep & ~input.lock).map((n) => 'S' + n), ...newLocks.map((n) => 's' + n)]
+  tokens.push(a.d & 1 ? 'sz' : 'xg')
+  const plan = { action: tokens.join(','), unlock: bits(input.lock & ~protect), newLocks }
+  if (preview) {
+    const s = model.shapes[model.start],
+      keep = s.index * 7 + a.keep
+    const rows = []
+    let hit = 0,
+      gate = 0
+    for (const row of s.blocks[a.d].rows) {
+      const t = model.shapes[row],
+        next = row * 7 + a.keep
+      const q = probability(s, t, a.d)
+      if (q <= 1e-15) continue
+      if (t.a.some((x) => model.codes[x].target >= 0)) hit += q
+      if (a.key && run.ref[next] < run.gateLimit(root, keep)) gate += q
+      const label = t.a
+        .map((x, i) => {
+          const slot = input.slots[i],
+            c = model.codes[x]
+          if (!x) return '空'
+          if ((protect >> i) & 1) return EFFECT[slot.name] + slot.tier + '阶'
+          const g = model.groups[c.group - 1]
+          if (!s.occ && c.target >= 0) return g.names.map((n) => EFFECT[n]).join('或') + '11阶'
+          if (a.d & 1) {
+            if (c.target < 0) return EFFECT[slot.name]
+            return EFFECT[slot.name] + c.low + (c.low === c.high ? '' : '–' + c.high) + '阶'
+          }
+          return c.label
+        })
+        .join(' / ')
+      const apply = !s.occ || run.better(run.V[next], run.K[next], run.V[keep], run.K[keep])
+      const savesKeys =
+        apply && s.occ && Math.abs(run.V[next] - run.V[keep]) < 1e-8 && run.K[next] < run.K[keep]
+      rows.push({ label, probability: q, remaining: run.V[next], apply, savesKeys: !!savesKeys })
+    }
+    plan.preview = forecast(rows, s.occ ? run.V[keep] : run.V[root], !s.occ)
+    plan.preview.hit = hit
+    if (a.key) plan.preview.gate = gate
+  }
+  return plan
+}
+
+function solve(current, target, options = {}) {
+  const input = parse(current, target, options.sumMembers === true)
+  if (options.continuation) {
+    const { targets, exits } = options.continuation
+    const active = targets.map((_, j) => j).filter((j) => exits.some((exit) => exit.need[j]))
+    input.exits = exits.map((exit, index) => ({ ...exit, index, need: active.map((j) => exit.need[j]) }))
+    input.targets = active.map((j) => {
+      const thresholds = [...new Set(exits.map((exit) => exit.need[j]).filter(Boolean))]
+      const names = targets[j].names
+      const sum = names.length > 1 && exits.some((e) => e.need[j] && e.need.filter(Boolean).length < 3)
+      return { names, thresholds, req: Math.max(...thresholds), sum }
+    })
+  }
+  const done =
+    !input.exits &&
+    input.targets.every(({ names, sum, req }) => {
+      const tiers = input.slots.filter((s) => names.includes(s.name)).map((s) => s.tier)
+      return sum ? tiers.reduce((v, x) => v + x, 0) >= req : tiers.some((x) => x >= req)
+    })
+  if (done) {
+    return {
+      cost: '0/0-0',
+      action: '',
+      text: '0/0-0|',
+      preUnlock: [],
+      keyLockSlots: [],
+      stoneOnlyAction: '',
+      stoneOnlyPreUnlock: [],
+      expected: { stoneOnly: 0, withKeysStone: 0, withKeysKeys: 0 },
+      iterations: { stoneOnly: 0, withKeys: 0 },
+      stateCount: 1,
+      approx: false,
+    }
+  }
+  const globalRules = options.ruleVersion === 'global'
+  // 4300 种三栏组合最多 30100 个含锁状态。普通独立目标只需第 0 级。
+  // 超限只在大型合并组中发生，逐级减小分档数并在结果上标明近似。
+  let model
+  for (let level = 0; level <= 3 && !model; level++) {
+    model = buildShapes(input, globalRules, level, options)
+    if (model === false) return null
+  }
+  if (!model && options.continuation) return null
+  if (!model) throw Error('合并目标组合超出计算规模。')
+  const probability = buildBlocks(model, globalRules)
+  const stone = optimize(model, probability, input, options, null)
+  const key = options.p === 1 ? stone : optimize(model, probability, input, options, stone.V)
+  const stateCount = model.shapes.reduce((n, s) => n + masks[s.occ].length, 0)
+  function result(parsed, start) {
+    const preview = options.preview !== false
+    const context = { ...model, start }
+    const stonePlan = describe(stone, parsed, context, probability, preview)
+    const keyPlan = key === stone ? stonePlan : describe(key, parsed, context, probability, preview)
+    const digits = options.digits ?? 6
+    const root = start * 7 + parsed.lock
+    const cost = fmt(stone.V[root], digits) + '/' + fmt(key.V[root], digits) + '-' + fmt(key.K[root], digits)
+    return {
+      cost,
+      action: keyPlan.action,
+      text: cost + '|' + keyPlan.action,
+      preUnlock: keyPlan.unlock,
+      keyLockSlots: keyPlan.newLocks,
+      stoneOnlyAction: stonePlan.action,
+      stoneOnlyPreUnlock: stonePlan.unlock,
+      expected: { stoneOnly: stone.V[root], withKeysStone: key.V[root], withKeysKeys: key.K[root] },
+      iterations: { stoneOnly: stone.iterations, withKeys: key === stone ? 0 : key.iterations },
+      stateCount,
+      approx: model.level > 0,
+      preview: keyPlan.preview,
+      stonePreview: stonePlan.preview,
+      stoneExit: model.shapes[start].exitStone?.index,
+      keyExit: model.shapes[start].exitKey?.index,
+    }
+  }
+  // 同一子目标的其他初始装备共用价值表，只取所需的几行，随后释放整张图。
+  if (options.batch && !input.exits && !model.level) {
+    for (const other of options.batch) {
+      if (other === current) continue
+      const parsed = parse(other, target, options.sumMembers === true)
+      const ids = parsed.slots.map((slot) => {
+        if (!slot.tier) return 0
+        const g = model.groups.find((group) => group.names.includes(slot.name))
+        return g.classes.find((c) => c.low <= slot.tier && slot.tier <= c.high).id
+      })
+      const index = model.shapes.findIndex((s) => s.a.every((x, i) => x === ids[i]))
+      if (index >= 0) options.onBatch(other, result(parsed, index))
+    }
+  }
+  return result(input, model.start)
+}
+
+module.exports = { solve, forecast, EFFECT }
+
+window.laplaceSolve19=module.exports.solve;})();
 /* app.js — NIKKE 战力计算器 前端 */
 (function () {
   "use strict";
@@ -101,12 +910,12 @@
       gear: blankGear(),
       /* 洗练模拟（按部位 · 目标驱动）：给某一件装备设 1~3 条目标词条，算「洗到目标要多少石头」。
          mode = auto（先洗词条出名 → 再洗数值拉档位，实际最省）｜change（只洗词条）｜value（只洗数值）；
-         rule = cn（国服旧规则）｜global（国际服新规则，排除与当前相同的档位后重抽）；
+         rule = cn（更新前模型）｜global（更新后模型，排除与当前相同的档位后重抽）；
          target[部位][行] = { key, level }，level 是「最低档数」（≥ 口径）。 */
       sim: {
         slot: "head",
         mode: "auto",
-        rule: "cn",
+        rule: "global", ruleVersion:2,
         rolls: 4000,
         target: {}
       }
@@ -139,7 +948,7 @@
         d.sim.rolls = Math.max(200, Math.min(200000, Math.trunc(num(raw.sim.rolls, d.sim.rolls))));
         // mode 取值集变了（旧版只有 change / value，勾选锁定那套已废弃）→ 只认白名单
         if (raw.sim.mode === "change" || raw.sim.mode === "value") d.sim.mode = raw.sim.mode;
-        if (raw.sim.rule === "global") d.sim.rule = "global";
+        d.sim.rule="global";
         /* 旧目标结构带 autoKey / autoLevel（跟随「当前装备」），新版只留 key + level；
            顺手丢掉已经不存在的 active（勾选锁定）字段。 */
         if (raw.sim.target && typeof raw.sim.target === "object") {
@@ -896,12 +1705,14 @@
     if (e.target.classList.contains("ty")) {
       lv.innerHTML = levelOptions(ty.value, Math.trunc(num(lv.value)));
     }
+    if(side==='after')$('gear-target').dataset.slot=slot;const follow=side==='before'&&JSON.stringify(state.gear[slot].before[idx])===JSON.stringify(state.gear[slot].after[idx]);
     state.gear[slot][side][idx] = { key: ty.value, level: Math.max(0, Math.min(15, Math.trunc(num(lv.value)))) };
     // 阶数下拉本体也带上档位配色（T12~14 蓝字 / T15 黑底白字），与游戏内显示一致
     lv.className = "lv " + tierCls(state.gear[slot][side][idx].level);
     // 当前装备被改动 → 标记「未保存」；同步刷新洗练面板左列的参照文本；
     // 并重算同部位各行的类型下拉（把被占用的重复类型置灰 / 释放）
     if (side === "before") {
+      if(follow){state.gear[slot].after[idx]=clone(state.gear[slot].before[idx]);renderGearTarget()}
       gearDirty = true; renderGearState(); syncTargetRef(slot, idx);
       if (e.target.classList.contains("ty")) refreshBeforeTypes(slot);
     }
@@ -921,20 +1732,581 @@
   }
 
   /* ---------------- 计算与渲染 ---------------- */
-  function compute() {
+  const names19={'优越代码伤害':'uy','攻击力':'gj','暴击伤害':'bs','防御力':'fy','蓄力伤害':'xl','蓄力时间':'xs','暴击率':'bj','命中率':'mz','最大装弹数':'dr'};
+const cache19=new Map();
+function routes19(model,rows,targets,paid=[]){
+ const lines=rows.map(({key,level})=>({key:key||'',level:level||0}));
+ const code=k=>names19[overloadName(k)];
+ const before=lines.map((x,i)=>x.key?(paid[i]?'1':'0')+code(x.key)+x.level:'0wd0').join(',');
+ const goal=targets.map(x=>code(x.key)+x.minTier).join(',');
+ const id=before+'|'+goal;
+ if(cache19.has(id))return cache19.get(id);
+ const routes=[];
+ const fresh=lines.every(x=>!x.key);
+ try{
+  const r=window.laplaceSolve19(before,goal,{ruleVersion:'global',p:1,preview:false});
+  const steps=r.stoneOnlyPreUnlock.map(i=>'解锁第'+i+'栏');
+  for(const a of r.stoneOnlyAction.split(',').filter(Boolean))steps.push(a==='xg'?'变更效果':a==='sz'?'重设数值':'锁第'+a.slice(1)+'栏');
+  routes.push({ok:true,total:r.expected.stoneOnly,label:'动态策略',advice:steps.join(' → ')});
+ }catch(e){console.warn('动态策略不可用',e.message)}
+ if(!fresh&&!paid.some(Boolean))
+ for(const [mode,label] of [['auto','先效果后数值'],['value','只重设数值'],['change','只变更效果']]){
+  const r=R.plan(model,{lines,targets,mode,rule:'global'});
+  if(!r.ok||!Number.isFinite(r.total))continue;
+  const names=mode==='change'?r.total:r.nameStones;
+  const values=mode==='value'?r.total:r.valueStones;
+  const advice=[names>0?'变更效果 '+names.toFixed(1):'',values>0?'重设数值 '+values.toFixed(1):''].filter(Boolean).join(' → ');
+  routes.push({...r,label,advice});
+  if(!r.total)break;
+ }
+ if(cache19.size>=128)cache19.clear();
+ cache19.set(id,routes);
+ return routes;
+}
+
+function budget(res,pf){
+ const rule='global',model=simModel();
+ const parts=[],items=$('pieces');items.replaceChildren();
+ let total=0,valid=true,any=false;
+ $('planRule').value=rule;
+ $('planRule').onchange=()=>{$('m-rule').value=$('planRule').value;$('m-rule').dispatchEvent(new Event('change'))};
+ const line=r=>({stat:overloadName(r.key).replace('蓄力时间','蓄力速度')+'增加',tier:r.level});
+ C.SLOTS.forEach(slot=>{
+  const before=res.before.slots[slot].rows,after=res.after.slots[slot].rows;
+  const goals=after.filter(r=>r.level&&r.key);
+  const targets=goals.map(r=>({key:r.key,minTier:r.level}));
+  const duplicate=new Set(targets.map(t=>t.key)).size!==targets.length;
+  const options=targets.length&&!duplicate?routes19(model,before,targets):[];
+  const plan=options[0];
+  const ok=plan?.ok&&Number.isFinite(plan.total);
+  if(targets.length){any=true;if(ok)total+=plan.total;else valid=false}
+  const gain=C.calcBattlePower(D.config,pf,res.before.bp+res.after.slots[slot].bp-res.before.slots[slot].bp).value-res.beforePower.value;
+  const b=document.createElement('button');b.dataset.slot=slot;b.setAttribute('aria-pressed',slot===$('gear-target').dataset.slot);
+  b.innerHTML='<span>'+SLOT_LABEL[slot]+'</span><b>'+(!targets.length?'未设目标':duplicate?'词条重复':!ok?'检查目标':plan.total===0?'已达标':plan.total.toFixed(1)+' 颗')+'</b><small>战力 '+sfmt(gain)+'</small>';
+  b.onclick=()=>{
+   $('gear-target').dataset.slot=slot;studioRefresh()
+  };
+  b.dataset.plan=!targets.length?'选择目标词条和最低档位':!ok?'检查重复或无效目标':!plan.total?'当前装备已达标':plan.advice+' · '+plan.total.toFixed(1)+' 颗';b.dataset.routes=options.map(x=>x.label+' '+x.total.toFixed(1)+' 颗').join('　');
+ items.append(b);
+  parts.push({label:SLOT_LABEL[slot],lines:before.map(line),goals:goals.map(line)});
+ });
+ $('sumCost').textContent=!valid?'请检查目标':any?'期望 '+total.toFixed(1)+' 颗':'请设置目标';
+ $('toRoll').disabled=!valid;
+ $('toRoll').onclick=()=>{
+  if(parent===window){location.href='../index.html#combat_power_beta';return}
+  parent.postMessage({kind:'sendGear',name:$('char-search').value,parts,rule,delta:res.powerDelta},'*');
+ };
+ if(parent===window)$('toRoll').textContent='打开整合版';
+}
+  var studioRefresh;
+window.addEventListener('load',()=>{
+ const root=document.createElement('section');
+ root.id='workbench';
+ root.innerHTML=`<nav id="toolModes"><button id="powerMode">战力计算</button><button id="tryMode">模拟洗练</button></nav>
+ <div id="trial" hidden>
+ <div id="parts"></div>
+ <div class="trialHead"><div><b id="trialTitle"></b><small>锁定保留词条，也可直接手动选择类型与档位。</small></div><select id="trialRule"><option value="global">更新后</option></select></div>
+ <div class="powerStrip"><div>当前战力<b id="initialPower"></b></div><div>模拟战力<b id="trialPower"></b></div><div>战力变化<b id="trialDelta"></b></div></div>
+ <div id="trialRows"></div>
+ <div id="effectList"></div><div class="trialNote">1–11 阶普通　<b>12–14 阶蓝字</b>　<em>15 阶黑标</em></div>
+ <div class="trialCost"><span id="totalSpent"></span><span id="nextCost"></span></div>
+ <div class="trialActions"><button id="resetTrial">重置模拟</button><button id="changeStats">效果变更</button><button id="changeValues">重设数值</button><button id="applyTrial">送入战力对比 ›</button></div>
+ <small>模拟不消耗游戏资源。手动调整免费，按模组计费，不抵扣自订密钥。送入对比仅更新目标装备。</small></div>`;
+ document.querySelector('.charBar').after(root);
+ let gear,slot='head',last='',spent=0,rounds=0,locks={},lockSpent=0;
+ function reset(){
+  if($('keep19'))$('keep19').hidden=true;gear=clone(flatGear('before'));lockSpent=spent=rounds=0;
+  C.SLOTS.forEach(k=>{locks[k]=[false,false,false]});
+ }
+ function amount(){
+  const n=locks[slot].filter(Boolean).length;
+  return R.rerollCost(n);
+ }
+ function draw(){
+  const rows=gear[slot],p=profile(),bp=g=>C.calcBattlePower(D.config,p,C.gearSummary(D,g).bp).value;
+  const old=bp(flatGear('before')),now=bp(gear);
+  $('trialTitle').textContent=state.char+' · '+SLOT_LABEL[slot];
+  $('trialRule').value=state.sim.rule;
+  $('initialPower').textContent=fmt(old);$('trialPower').textContent=fmt(now);$('trialDelta').textContent=sfmt(now-old);
+  $('parts').innerHTML=C.SLOTS.map(k=>'<button data-id="'+k+'" aria-pressed="'+(slot===k)+'">'+SLOT_LABEL[k]+'</button>').join('');
+  $('trialRows').innerHTML=rows.map((r,i)=>`<div class="socket" data-i="${i}"><span>0${i+1}</span><select aria-label="词条 ${i+1}" class="ty ${tierCls(r.level)}" ${locks[slot][i]?'disabled':''}>${typeOptions(r.key,rows.map(x=>x.key))}</select><select class="lv ${tierCls(r.level)}" aria-label="档位 ${i+1}" ${!r.key||locks[slot][i]?'disabled':''}>${levelOptions(r.key,r.level)}</select><button aria-pressed="${locks[slot][i]}" ${!r.key||(!locks[slot][i]&&locks[slot].filter(Boolean).length>=2)?'disabled':''}>${locks[slot][i]?'解锁':'锁定 +'+(2+locks[slot].filter(Boolean).length)}</button></div>`).join('');
+  const totals=g=>{
+   const result={};Object.values(g).flat().forEach(r=>{const item=D.overload.find(x=>x.key===r.key);if(item&&r.level)result[item.name]=(result[item.name]||0)+Math.abs(item.levels[r.level].value)});
+   return result;
+  };
+  const a=totals(flatGear('before')),b=totals(gear);
+  $('effectList').innerHTML=Array.from(new Set([...Object.keys(a),...Object.keys(b)])).filter(k=>(a[k]||0)!==(b[k]||0)).map(k=>'<span>'+k+' '+((a[k]||0)/100).toFixed(2)+'% → <b>'+((b[k]||0)/100).toFixed(2)+'%</b></span>').join('');
+  $('totalSpent').textContent=rounds+' 次 · 累计 '+spent+' 颗';
+  $('nextCost').textContent='下次 '+amount()+' 颗 · 解锁不退';
+  $('changeStats').disabled=locks[slot].every(Boolean);
+  $('changeValues').disabled=!rows.some((r,i)=>r.key&&!locks[slot][i]);
+ }
+ studioRefresh=()=>{
+  const id=JSON.stringify([state.loadout.rid,flatGear('before')]);
+  if(last!==id){
+    last=id;reset();window.refresh20?.();window.clear21?.();
+    if($('preset17')){$('preset17').value='';$('floor17').disabled=false;$('msg17').textContent=''}
+  }
+  if($('keep19')&&slot!==$('gear-target').dataset.slot)$('keep19').hidden=true;slot=$('gear-target').dataset.slot||slot;
+  if(!$('trial').hidden)draw();
+ };
+ function mode(sim){
+  document.body.classList.toggle('trying',sim);$('trial').hidden=!sim;
+  $('powerMode').setAttribute('aria-pressed',!sim);$('tryMode').setAttribute('aria-pressed',sim);studioRefresh();
+ }
+ $('powerMode').onclick=()=>mode(false);$('tryMode').onclick=()=>mode(true);mode(false);
+ $('parts').onclick=e=>{if(e.target.dataset.id){slot=e.target.dataset.id;draw()}};
+ $('trialRule').onchange=()=>{$('planRule').value=$('trialRule').value;$('planRule').onchange()};
+ $('trialRows').onchange=e=>{
+  $('keep19').hidden=true;const i=+e.target.closest('.socket').dataset.i,r=gear[slot][i];
+  if(e.target.classList.contains('ty')){r.key=e.target.value;r.level=r.key?10:0}
+  else{r.level=+e.target.value;if(!r.level)r.key=''}
+  draw();
+ };
+ $('trialRows').onclick=e=>{
+  if(e.target.tagName!=='BUTTON')return;
+  const i=+e.target.closest('.socket').dataset.i;
+  $('keep19').hidden=true;if(!locks[slot][i]){
+   const n=locks[slot].filter(Boolean).length,fee=R.lockUpCost(n,n+1);
+   spent+=fee;lockSpent+=fee;
+  }
+  locks[slot][i]=!locks[slot][i];draw();
+ };
+ function roll(kind){
+  const lines=gear[slot];
+  if(lines.some((r,i)=>r.level===15&&!locks[slot][i])&&!confirm('未锁定的 15 阶词条可能丢失，继续模拟？'))return;
+
+  const result=R.drawOnce(simModel(),{lines,locks:locks[slot],mode:kind,rule:state.sim.rule},Math.random);
+  spent+=amount();rounds++;
+  const first=!lines.some(x=>x.key);
+  if(first)result.forEach(x=>{if(x.key)x.level=11});
+  const prev=clone(lines),part=slot;gear[slot]=result;draw();if(first)return;
+  const keep=$('keep19');keep.hidden=false;keep.onclick=()=>{gear[part]=prev;slot=part;keep.hidden=true;draw()};
+ }
+ $('changeStats').onclick=()=>roll('change');$('changeValues').onclick=()=>roll('value');
+ $('resetTrial').onclick=()=>{reset();draw()};
+function flow(){
+ const q=s=>document.querySelector(s),nav=document.createElement('div');
+ nav.id='flow';
+ nav.innerHTML=`<nav id="steps17"><button>01　练度统计</button><button>02　词条方案</button><button>03　模拟洗练</button></nav>
+ <section id="base17"></section>
+ <section id="templates"><b>词条模板</b><select id="preset17"><option value="">选择模板</option><option value="攻击力">四件攻击</option><option value="优越代码伤害">四件优越</option><option value="最大装弹数">四件装弹</option><option value="pair">攻击 + 优越</option><option value="saved">我的四件模板</option></select>
+ <select id="floor17" aria-label="最低档位">${Array.from({length:15},(_,i)=>'<option '+(i===9?'selected':'')+' value="'+(i+1)+'">'+(i+1)+' 阶</option>').join('')}</select><button id="use17">套用目标</button>
+ <details><summary>管理模板</summary><button id="store17">保存当前目标</button><button id="share17">导出 JSON</button><label>导入 JSON<input type="file" accept=".json" id="file17"></label></details><small id="msg17" role="status"></small></section>
+ <div id="goal17"></div>`;
+ q('.charBar').before(nav);nav.querySelector('nav').after(q('.charBar'));
+
+ const box=$('gear-current').closest('.panel');
+ const report=q('.rail'),layout=q('.layout');
+ $('desk-2').click();layout.firstElementChild.hidden=false;box.hidden=false;
+ $('steps17').hidden=true;
+ const showTrial=()=>window.try20?.();
+ const showTarget=()=>$('budget').scrollIntoView({block:'start'});
+ $('steps17').children[2].onclick=showTrial;
+ $('steps17').children[1].onclick=showTarget;
+ function update(){
+  if(!hasPanel()){$('base17').textContent='请先填写练度并推导面板';return}
+  const pf=profile(),bare=P.derive({...D,equipT10:{}},loadoutOf()),equipped=P.derive(D,loadoutOf());
+  const power=(p,v)=>C.calcBattlePower(D.config,p,v).value;
+  const curr=power(pf,C.gearSummary(D,flatGear('before')).bp),plain=power(pf,0);
+  const ready=!bare.error&&!equipped.error&&['attack','hp','defense'].every((x,i)=>+pf[x]===equipped[['atk','hp','def'][i]]);
+  const base=ready?power({...pf,attack:bare.atk,hp:bare.hp,defense:bare.def},0):null;
+  $('base17').innerHTML=[['当前战力',fmt(curr)],['装备总加成',ready?sfmt(curr-base):'待推导'],['装备属性',ready?sfmt(plain-base):'待推导'],['词条加成',sfmt(curr-plain)]].map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')+(ready?'':'<small>请重新推导面板以核对装备属性。</small>');
+  const targetPower=power(pf,C.gearSummary(D,flatGear('after')).bp);
+  const selected=slot;
+  for(const b of $('pieces').children){
+   b.setAttribute('aria-pressed',b.dataset.slot===selected);
+   if(b.dataset.slot===selected&&$('plan19')){
+    $('plan19').textContent=b.dataset.plan;
+    $('routes19').hidden=!b.dataset.routes;
+    $('routes19').lastChild.textContent=b.dataset.routes;
+   }
+  }
+  
+  const goals=state.gear[slot].after.filter(x=>x.key&&x.level),current=gear[slot];
+  const ok=x=>current.some(y=>x.key===y.key&&y.level>=x.level);
+  let need=goals.filter(x=>!ok(x));
+  const missing=need.some(x=>!current.some(y=>y.key===x.key));
+  const advice=goals.length&&new Set(goals.map(x=>x.key)).size===goals.length&&need.length?routes19(simModel(),current,goals.map(x=>({key:x.key,minTier:x.level})),locks[slot])[0]:null;
+  let remaining=0,planned=false;
+  for(const k of C.SLOTS){
+   const targets=state.gear[k].after.filter(x=>x.key&&x.level).map(x=>({key:x.key,minTier:x.level}));
+   if(!targets.length)continue;
+   planned=true;
+   if(new Set(targets.map(t=>t.key)).size!==targets.length){remaining=NaN;break}
+   if(targets.every(t=>gear[k].some(r=>r.key===t.key&&r.level>=t.minTier)))continue;
+   remaining+=routes19(simModel(),gear[k],targets,locks[k])[0]?.total??NaN;
+  }
+  const estimate=planned&&Number.isFinite(remaining)?' · 预计还需 '+remaining.toFixed(1)+' 颗 · 合计约 '+(spent+remaining).toFixed(1)+' 颗':'';
+  const ledger='试洗已用 '+spent+' 颗（锁定 '+lockSpent+'，重洗 '+(spent-lockSpent)+'）'+estimate;
+  $('stoneLedger').textContent=ledger;
+  const action=advice?advice.advice+' · 本件剩余期望 '+advice.total.toFixed(1)+' 颗':!goals.length?'可直接模拟，或先套用模板':new Set(goals.map(x=>x.key)).size!==goals.length?'目标重复，请返回修改':!need.length?'本部位已达标':missing?'保留已获得的目标类型，再变更效果':'锁定达标项，再重设数值';
+  $('goal17').innerHTML='<b>'+SLOT_LABEL[slot]+'目标</b> '+goals.map(x=>'<span class="'+(ok(x)?'done':'')+'">'+(ok(x)?'✓ ':'')+esc(overloadName(x.key))+' ≥ '+x.level+'阶</span>').join('')+'<small>'+action+' · 四件目标 '+fmt(targetPower)+'<br>'+ledger+'</small>';
+ }
+ const old=studioRefresh;studioRefresh=()=>{old();update()};
+ const initialDraw=draw;draw=()=>{initialDraw();update();window.sync20?.()};
+ function snapshot(){return C.SLOTS.map(s=>state.gear[s].after.map(r=>[r.key||'',r.level||0]))}
+ const storage='laplace.gear.template.v1';
+ function validate20(data){
+  if(!Array.isArray(data)||data.length!==4||data.some(rows=>!Array.isArray(rows)||rows.length!==3||rows.some(r=>!Array.isArray(r)||r.length!==2||!(r[0]===''&&r[1]===0||D.overload.some(g=>g.key===r[0])&&Number.isInteger(r[1])&&r[1]>=1&&r[1]<=15))||new Set(rows.filter(r=>r[0]).map(r=>r[0])).size!==rows.filter(r=>r[0]).length))throw Error();
+ }
+ function apply(data){validate20(data);
+  C.SLOTS.forEach((s,i)=>state.gear[s].after=data[i].map(([key,level])=>({key,level})));
+  renderAll();save(true);$('msg17').textContent='已更新目标，当前装备未变。';
+ }
+window.mount20=()=>{
+ const add=(tag,id,html)=>{const el=document.createElement(tag);el.id=id;el.innerHTML=html;return el};
+ const bar=q('.charBar'),toolbar=q('.toolbar'),left=q('.layout>.panel'),current=$('gear-current').closest('.panel'),rail=q('.rail');
+ const old=$('templates');old.hidden=true;
+ const host=add('section','box20','<header><b>词条模板</b><button id="new20">从目标新建</button></header><div id="pick20"><select aria-label="选择词条模板" id="select20"></select><select id="grade20" aria-label="模板最低档位">'+$('floor17').innerHTML+'</select></div><div id="cards20"></div><div id="preview20"></div><footer><button id="edit20">编辑模板</button><label>导入<input type="file" accept=".json" id="import20" hidden></label><button id="export20">导出</button><button id="load20">载入目标</button></footer><small role="status" id="notice20"></small>');
+ const pop=add('dialog','pop20','<button id="close20" aria-label="关闭">×</button>');
+ const edit=add('dialog','editor20','<header>编辑词条模板<button id="cancel20">取消</button></header><label>模板名称 <input id="name20" maxlength="28"></label><div id="rows20"></div><footer><small role="status" id="warn20"></small><button id="save20">保存模板</button></footer>');
+ const open=add('button','open20','选择词条模板');
+ document.body.append(pop,edit,host);
+ current.querySelector('.gear-ops').append(open);
+ const sel=$('select20'),grade=$('grade20'),note=$('notice20'),key='laplace.templates.v20';
+ let saved=[],draft,working,editing,mode;
+ try{saved=JSON.parse(localStorage.getItem(key)||'[]');const prev=JSON.parse(localStorage.getItem(storage)||'null');if(prev&&!saved.length){validate20(prev);saved.push({name:'我的四件模板',rows:prev})}}catch{saved=[]}
+ const presets=[['pair','攻击 + 优越'],['攻击力','四件攻击'],['优越代码伤害','四件优越'],['最大装弹数','四件装弹']];
+ function list(){
+  sel.replaceChildren(...presets.map(([v,n])=>new Option(n,v)),...saved.map((x,i)=>new Option(x.name,'m'+i)));
+  $('cards20').replaceChildren(...[...sel.options].map(o=>{
+   const b=document.createElement('button');b.textContent=o.text;b.dataset.v=o.value;
+   b.onclick=()=>{sel.value=o.value;preview()};return b;
+  }));
+ }
+ function builtin(val){
+    const names=val==='pair'?['攻击力','优越代码伤害']:[val];
+   const data=C.SLOTS.map(k=>{
+    const rows=state.gear[k].before.map(x=>[x.key,x.level]);
+    for(const name of names){
+     const key=D.overload.find(g=>g.name===name).key;
+     let i=rows.findIndex(r=>r[0]===key);
+     if(i<0)i=rows.findIndex(r=>!r[0]);
+     if(i<0)i=rows.map((r,j)=>j).filter(j=>!names.includes(overloadName(rows[j][0]))).sort((a,b)=>rows[a][1]-rows[b][1])[0];
+     rows[i]=[key,Math.max(+ $('grade20').value,rows[i][0]===key?rows[i][1]:0)];
+    }
+    return rows;
+   });
+
+ return data;
+ }
+ function preview(){
+  const custom=sel.value.startsWith('m');grade.disabled=custom;
+  draft=custom?clone(saved[+sel.value.slice(1)].rows):builtin(sel.value);
+  for(const b of $('cards20').children)b.setAttribute('aria-pressed',b.dataset.v===sel.value);
+  const before=snapshot();let changes=0;
+  const lines=draft.map((rows,i)=>{
+   const diff=JSON.stringify(rows)!==JSON.stringify(before[i]);if(diff)changes++;
+   return '<div><b>'+SLOT_LABEL[C.SLOTS[i]]+'</b>'+rows.filter(x=>x[0]).map(([k,l])=>'<span>'+esc(overloadName(k))+' '+l+'阶</span>').join('')+(!rows.some(r=>r[0])?'无词条':'')+'</div>';
+  });
+  $('preview20').innerHTML=lines.join('');
+  note.textContent=changes?'预览中 · 将修改 '+changes+' 件目标，当前装备保留':'与当前目标一致';
+  $('load20').disabled=!changes;
+ }
+ sel.onchange=grade.onchange=preview;
+ window.refresh20=preview;
+ $('load20').onclick=()=>{
+  apply(draft);preview();note.textContent='已载入「'+sel.selectedOptions[0].text+'」 · 当前装备未变';
+  if(pop.open)pop.close();open.textContent='词条模板';sync20();$('message21').textContent='已载入 · '+sel.selectedOptions[0].text;
+ };
+ function render(){
+  $('rows20').innerHTML=working.map((rows,i)=>'<section><b>'+SLOT_LABEL[C.SLOTS[i]]+'</b>'+rows.map(([k,l],j)=>'<div data-i="'+i+'" data-j="'+j+'"><select aria-label="词条">'+typeOptions(k,rows.map(x=>x[0]))+'</select><select aria-label="阶数">'+levelOptions(k,l)+'</select></div>').join('')+'</section>').join('');
+ }
+ $('rows20').onchange=e=>{
+  const row=e.target.parentNode,r=working[row.dataset.i][row.dataset.j];
+  if(e.target===row.firstChild){r[0]=e.target.value;r[1]=r[0]?r[1]||10:0}
+  else{r[1]=+e.target.value;if(!r[1])r[0]=''}
+  render();
+ };
+ function editor(data,name,index=-1){
+  editing=index;working=clone(data);
+  edit.querySelector('header').firstChild.textContent=index===-2?'编辑四件目标':'编辑词条模板';
+  edit.querySelector('label').hidden=index===-2;
+$('name20').value=name;$('warn20').textContent='保存后可预览，载入后才改变目标。';
+  $('save20').textContent=index<0?'保存新模板':'保存修改';if(index===-2){$('save20').textContent='同步目标并重算';$('warn20').textContent='更新战力预览与洗练方案，保留试洗结果。'}
+  render();edit.showModal()
+ }
+ $('edit20').onclick=()=>editor(draft,sel.selectedOptions[0].text+(grade.disabled?'':' · '+grade.value+'阶'),grade.disabled?+sel.value.slice(1):-1);
+ $('new20').onclick=()=>editor(snapshot(),'');
+ $('cancel20').onclick=()=>edit.close();
+ $('save20').onclick=()=>{
+  if(editing===-2){try{validate20(working)}catch{return $('warn20').textContent='请检查重复词条'} apply(working);edit.close();preview();return}
+  const name=$('name20').value.trim();
+  if(!name||saved.some((x,i)=>i!==editing&&x.name===name))return $('warn20').textContent='请填写不重复的模板名称';
+  try{validate20(working)}catch{return $('warn20').textContent='同一件装备的词条不能重复'}
+  const next=saved.slice(),index=editing<0?saved.length:editing;next[index]={name,rows:working};
+  try{localStorage.setItem(key,JSON.stringify(next))}catch{return $('warn20').textContent='本机存储不可用'}
+  saved=next;list();sel.value='m'+index;preview();edit.close();$('message21').textContent='已保存模板 · '+name;$('toast21').textContent='已保存模板 · '+name;note.textContent='「'+name+'」已保存 · 尚未载入';
+ };
+ $('import20').onchange=async e=>{
+  try{const data=JSON.parse(await e.target.files[0].text());validate20(data);editor(data,e.target.files[0].name.replace(/\.json$/i,'').slice(0,28))}
+  catch{note.textContent='模板格式错误，原目标保留'}e.target.value='';
+ };
+ $('export20').onclick=()=>{const a=document.createElement('a');a.download=sel.selectedOptions[0].text+'.json';a.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(draft));a.click()};
+ $('close20').onclick=()=>pop.close();
+ function show(){preview();if(mode==='C')pop.showModal();else host.scrollIntoView({block:'center'})}
+ open.onclick=$('choose19').onclick=show;
+ $('gear-target').addEventListener('change',()=>{preview();$('message21').textContent='';save(true)});
+ $('btn-copy-before').addEventListener('click',preview);
+ document.body.dataset.v=mode='C';
+ toolbar.querySelector('.toolbar-actions').before(bar);
+ const target=$('gear-target'),pane=target.closest('.panel');
+ const heading=pane.querySelector('.panel-head');
+ heading.querySelector('h2').textContent='② 装备词条洗练';
+ current.querySelector('h2').firstChild.textContent='① 当前装备';
+ const msg=add('div','message21','');msg.role='status';
+ const actions=pane.querySelector('.gear-ops');
+ const saveGoal=add('button','saveGoal21','保存目标为模板');
+ const launch=add('button','launch21','按目标模拟洗练 ›');
+ actions.append(open,saveGoal,launch);actions.after(msg);
+ open.textContent='词条模板';pop.append(host);
+ list();preview();
+ q('.gear-tip').textContent='灰色为当前词条。编辑目标后，战力和洗练预算同步更新。';
+ $('budget').append($('plan19'),$('routes19'));
+ $('start17').textContent='模拟洗练 ›';
+ const sheet=add('dialog','sheet20','<header><b>模拟洗练</b><span id="who21"></span><button id="exit21">返回编辑</button></header><section id="test20"></section>');
+ document.body.append(sheet);
+ const trial=$('trial'),test=$('test20');
+ test.append($('workbench'));$('sim19').hidden=true;
+ const tools=add('div','tools21','<button id="modify21">编辑目标</button><button id="load21">载入模板</button><button id="store21">保存目标模板</button>');
+ $('parts').after(tools);
+ const foot=add('div','foot21','<button id="storeResult21">保存试洗模板</button><select id="range21" aria-label="同步范围"><option value="one">仅本件</option><option value="all">全部四件</option></select>');
+ const copy=$('applyTrial');trial.append(foot);foot.append(copy);
+ copy.textContent='回填战力对比';
+ const toast=add('div','toast21','');toast.role='status';trial.append(toast);
+ const result=()=>C.SLOTS.map(k=>gear[k].map(x=>[x.key||'',x.level||0]));
+ const bp=g=>C.calcBattlePower(D.config,profile(),C.gearSummary(D,g).bp).value;
+ const rowsDifferent=(a,b)=>a.some((r,i)=>r.key!==b[i].key||r.level!==b[i].level);
+ const scope=()=> $('range21').value==='all'?C.SLOTS:[slot];
+ let previous=null;
+ const undo=add('button','undo21','撤销回填');undo.hidden=true;actions.after(undo);
+ const invalidate=()=>{previous=null;undo.hidden=true;msg.textContent=''};
+ window.clear21=invalidate;
+ for(const el of [target,$('btn-copy-before'),$('load20')])el.addEventListener(el===target?'change':'click',invalidate);
+ function sync20(){
+  const name=SLOT_LABEL[slot];
+  $('who21').textContent=$('char-search').value+' / '+name;
+  $('range21').options[0].text='仅'+name;
+  copy.disabled=!scope().some(k=>rowsDifferent(gear[k],state.gear[k].after))||!scope().some(k=>rowsDifferent(gear[k],state.gear[k].before));
+  $('storeResult21').disabled=!C.SLOTS.some(k=>gear[k].some(r=>r.key));
+  for(const [i,row] of [...$('trialRows').children].entries()){
+   const r=gear[slot][i],g=state.gear[slot].after.find(x=>x.key===r.key&&x.key);
+   let out=row.querySelector('output');
+   if(!out){out=document.createElement('output');row.lastElementChild.before(out)}
+   out.className=tierCls(r.level);
+   const status=g?(r.level>=g.level?'已达标':'差 '+(g.level-r.level)+' 阶'):'';
+   out.innerHTML='<b>'+esc(r.key?curRefText(r):'空词条')+'</b>'+(status?'<em>'+status+'</em>':'');
+  }
+  for(const card of target.children){
+   const k=card.dataset.slot;
+   card.classList.toggle('selected21',slot===k);
+   let b=card.querySelector('.try21');
+   if(!b){
+    b=document.createElement('button');b.className='try21';card.querySelector('h3').append(b);
+    b.onclick=()=>begin(k);
+   }
+   const cost=$('pieces').querySelector('[data-slot="'+k+'"] b');
+   b.textContent=(cost?cost.textContent+'　':'')+'试洗 ›';
+  }
+  const compare=flatGear('after');
+  for(const k of scope())compare[k]=gear[k];
+  const price=bp(compare);
+  toast.textContent=copy.disabled?'试洗不会修改当前装备或目标。':'回填后目标战力 '+fmt(price)+'（'+sfmt(price-bp(flatGear('after')))+'）';
+ }
+ window.sync20=sync20;
+ function begin(k){
+  if(!hasPanel()){msg.textContent='请先填写练度并推导面板';return}
+  if(C.SLOTS.some(s=>state.gear[s].before.some(r=>r.key&&!r.level))){msg.textContent='当前装备有词条未选阶数，请先补全。';msg.scrollIntoView({block:'center'});return}
+  target.dataset.slot=k;studioRefresh();
+  $('range21').value='one';sync20();sheet.showModal();sheet.scrollTop=0;
+ }
+ window.try20=launch.onclick=$('start17').onclick=()=>begin(slot);
+ $('range21').onchange=sync20;
+ $('exit21').onclick=()=>sheet.close();
+ $('modify21').onclick=()=>editor(snapshot(),'',-2);
+ $('load21').onclick=show;
+ saveGoal.onclick=$('store21').onclick=()=>editor(snapshot(),$('char-search').value+' · 目标');
+ $('storeResult21').onclick=()=>editor(result(),$('char-search').value+' · 试洗');
+ $('resetTrial').textContent='重置四件';
+ $('resetTrial').onclick=()=>{if(spent&&!confirm('清空四件试洗记录和累计消耗？目标和当前装备保留。'))return;reset();draw()};
+ copy.onclick=()=>{
+  const keys=scope(),label=keys.length===4?'四件':SLOT_LABEL[slot];
+  if(!confirm('把'+label+'试洗结果写入战力对比？仅替换对应目标，当前装备保持不变。'))return;
+  previous=snapshot();const next=snapshot(),rolled=result();
+  C.SLOTS.forEach((k,i)=>{if(keys.includes(k))next[i]=rolled[i]});
+  apply(next);sheet.close();preview();undo.hidden=false;
+  msg.textContent='已回填'+label+' · 目标战力 '+fmt(bp(flatGear('after')))+' · 当前装备未变';
+  pane.scrollIntoView({block:'start'});
+ };
+ undo.onclick=()=>{if(previous)apply(previous);invalidate();preview();msg.textContent='已恢复回填前目标'};
+ $('btn-copy-before').addEventListener('click',e=>{if(!confirm('将四件目标重置为当前装备？'))e.stopImmediatePropagation()},true);
+ $('commit19').querySelector('summary').textContent='已在游戏中完成洗练？更新装备记录';
+ $('save20').addEventListener('click',()=>{if(editing===-2&&!edit.open)invalidate()});
+ sync20();
+ document.addEventListener('click',e=>{if(!$('filter18').contains(e.target))$('filter18').open=false});
+};
+
+ $('parts').after($('goal17'));
+ $('toRoll').textContent='高级分析';
+
+ const start=document.createElement('button');start.id='start17';start.textContent='模拟洗练 ›';start.onclick=showTrial;$('toRoll').after(start);
+ const sim=document.createElement('details');sim.id='sim19';sim.innerHTML='<summary>模拟洗练</summary>';report.prepend(sim);sim.append(root);
+ $('trial').hidden=false;
+ $('gear-target').dataset.slot=slot;
+ $('parts').onclick=e=>{if(e.target.dataset.id){$('keep19').hidden=true;slot=e.target.dataset.id;$('gear-target').dataset.slot=slot;draw()}};
+ studioRefresh();
+}
+
+ flow(); setupFiles();compact();mount20();
+ addEventListener('message',e=>{if(e.source===parent&&e.data==='startTrial')$('steps17').children[2].click()});
+ if(parent!==window)parent.postMessage('studioReady','*');
+});
+function compact(){
+ const q=s=>document.querySelector(s),make=(tag,html)=>{const e=document.createElement(tag);e.innerHTML=html;return e};
+ const dlg=q('.importDialog'),tabs=make('nav','<button>国服 · 阿卡</button><button>国际服 · Blablalink</button><button>本地备份</button>');
+ tabs.id='sources18';q('.importHead').after(tabs);
+ q('.importHead b').textContent='练度与存档';q('.importBtn').textContent='导入与备份';
+ const backup=make('section','<b>本机存档</b><div></div><b>练度备份 · JSON</b><div></div><hr>');
+ backup.id='backups18';dlg.append(backup);
+ for(const id of ['btn-save','btn-load'])backup.children[1].append($(id));
+ for(const id of ['btn-import','btn-export'])backup.children[3].append($(id));
+ backup.append($('btn-reset'));q('.toolbar-actions .manage')?.remove();
+ const panes=[$('sync-box'),$('bla'),backup];
+ [...tabs.children].forEach((b,i)=>b.onclick=()=>panes.forEach((p,j)=>{p.hidden=i!==j;tabs.children[j].setAttribute('aria-pressed',i===j)}));tabs.children[0].click();
+ $('bla').querySelector('b').textContent='国际服角色详情';
+ const char=q('.charBar'),filters=make('details','<summary>筛选</summary>');filters.id='filter18';filters.append($('char-scope'),$('char-meta'));char.append(filters);
+ const more=make('details','<summary>面板明细与推导选项</summary>');more.id='more18';
+ q('.derive-row').before(more);more.append(q('.derive-row'),$('derive-note'),$('derived-box'));
+ const rail=q('.rail'),center=q('.center');
+ const report=make('section','<h2>基础战力</h2>');report.id='result19';
+ center.firstElementChild.after(report);report.append($('base17'));
+ const compare=q('.scoreboard'),template=$('templates');
+ const pane=$('gear-target').closest('.panel');
+ pane.querySelector('h2').textContent='词条预览与编辑';
+ pane.querySelector('.panel-head').after(compare,template,$('budget'));
+ const keep=make('button','保留上次结果（不退模组）');keep.id='keep19';keep.hidden=true;
+ const apply=$('applyTrial');q('.trialActions').after(keep,apply);apply.textContent='将四件试洗结果设为目标';
+ const shortcut=make('button','套用模板');shortcut.id='choose19';$('parts').before(shortcut);
+ const dock=()=>{$('budget').before(template);shortcut.textContent='套用模板'};
+ shortcut.onclick=()=>{if(template.parentElement===$('trial'))return dock();shortcut.after(template);shortcut.textContent='收起模板'};
+ $('sim19').ontoggle=()=>{if(!$('sim19').open)dock()};
+ const wide=matchMedia('(min-width:1240px)');
+ currentCard();
+ function currentCard(){
+  const gear=$('gear-current').closest('.panel');
+  gear.querySelector('.gear-ops').after($('base17'));
+  report.remove();pane.classList.add('edit21');
+  const align=()=>{if(wide.matches)rail.prepend(compare,$('budget'));else{pane.querySelector('.panel-head').after(compare);pane.append($('budget'))}};
+  wide.onchange=align;align();
+ }
+ const tiers=$('tier-list'),preview=make('details','<summary>同步器档位预览</summary>');preview.id='tiers19';
+ tiers.previousElementSibling.replaceWith(preview);preview.append(tiers);
+ const detail=make('details','<summary>部位归因与战力明细</summary>');detail.id='break19';
+ rail.append(detail);detail.append(rail.querySelector('.panel'));
+ const target=$('gear-target');target.dataset.slot='head';
+ const plan=make('div','');plan.id='plan19';const routes=make('details','<summary>查看策略期望</summary><div></div>');routes.id='routes19';target.before(plan,routes);
+ const t=$('templates'),tools=t.querySelector('details');
+ tools.querySelector('summary').textContent='保存 / 导入';
+ $('store17').textContent='保存四件目标';$('share17').textContent='导出模板';
+ const file=$('file17');file.parentElement.firstChild.textContent='导入模板';file.hidden=true;
+ $('preset17').options[0].text='套用词条模板';
+ $('preset17').addEventListener('change',()=>{if($('preset17').value)$('use17').click()});
+ $('floor17').onchange=()=>{if($('preset17').value)$('use17').click()};
+ file.addEventListener('change',()=>{tools.open=false;$('preset17').value='';$('floor17').disabled=false});
+ target.addEventListener('change',()=>{$('preset17').value='';$('floor17').disabled=false;$('msg17').textContent='自定义方案'});
+ $('budget').querySelector(':scope > small').textContent='动态策略 · 空装首洗按 11 阶，不抵扣密钥。';
+ $('budget').querySelector('details').hidden=true;
+ q('.gear-tip').textContent='灰色为当前词条。修改目标即可预览战力与消耗。';
+ $('btn-copy-before').textContent='按当前装备重填四件';
+ const commit=make('details','<summary>更新装备记录</summary>');commit.id='commit19';target.after(commit);commit.append($('btn-commit-after'));
+ $('btn-commit-after').textContent='用四件目标覆盖当前装备';
+ $('start17').textContent='试洗此部位 ›';
+ q('.scoreboard .kv:nth-child(2) span').textContent='目标战力';
+ studioRefresh();
+}
+
+function setupFiles(){
+ const codes={"cn":{"1007":40,"1010":100,"1012":282,"1013":300,"1014":301,"1015":302,"1016":303,"1017":304,"1018":305,"1019":290,"1020":111,"1021":281,"1022":112,"1023":308,"1024":307,"1025":306,"3003":20,"3004":240,"3006":161,"3007":60,"3008":61,"3009":120,"3010":291,"3011":193,"3012":802,"3013":822,"3014":833,"3016":852,"3018":862,"3019":872,"5001":102,"5002":140,"5003":210,"5004":191,"5005":90,"5006":160,"5008":270,"5009":271,"5010":142,"5011":82,"5012":220,"5013":231,"5014":150,"5015":22,"5016":30,"5017":32,"5018":70,"5019":71,"5022":91,"5023":92,"5024":101,"5025":110,"5026":130,"5027":131,"5028":141,"5029":171,"5030":172,"5031":180,"5032":181,"5033":190,"5034":200,"5035":201,"5036":202,"5037":212,"5038":241,"5039":242,"5040":221,"5041":222,"5042":230,"5043":232,"5044":260,"5045":280,"5046":310,"5048":321,"5049":272,"5050":311,"5051":312,"5053":361,"5054":381,"5055":400,"5056":261,"5059":401,"5061":233,"5063":351,"5064":132,"5065":330,"5066":352,"5068":380,"5069":392,"5070":432,"5071":14,"5074":430,"5075":431,"5077":391,"5078":402,"5079":350,"5081":192,"5082":33,"5085":121,"5087":203,"5088":390,"5089":800,"5090":801,"5092":382,"5094":810,"5095":811,"5096":812,"5097":15,"5098":353,"5099":450,"5100":451,"5101":470,"5102":224,"5103":194,"5104":62,"5105":225,"5106":313,"5107":500,"5108":820,"5109":821,"5110":43,"5111":550,"5112":501,"5113":314,"5114":195,"5115":551,"5116":283,"5117":284,"5118":830,"5119":831,"5120":832,"5121":403,"5122":580,"5123":226,"5124":511,"5125":514,"5126":411,"5127":183,"5128":182,"5129":16,"5130":354,"5131":355,"5135":520,"5136":521,"5137":513,"5138":162,"5139":590,"5142":850,"5143":851,"5145":234,"5146":502,"5147":93,"5148":94,"5149":95,"5150":143,"5151":315,"5155":223,"5156":262,"5157":331,"5158":74,"5159":75,"5160":73,"5164":860,"5165":861,"5168":620,"5179":870,"5180":871,"5300":8004,"5301":8005},"intl":{"1007":40,"1010":100,"1012":282,"1013":300,"1014":301,"1015":302,"1016":303,"1017":304,"1018":305,"1019":290,"1020":111,"1021":281,"1022":112,"1023":308,"1024":307,"1025":306,"3001":10,"3002":11,"3003":20,"3004":240,"3005":12,"3006":161,"3007":60,"3008":61,"3009":120,"3010":291,"3011":193,"3012":802,"3013":822,"3014":833,"3015":836,"3016":852,"3017":842,"3018":862,"3019":872,"5001":102,"5002":140,"5003":210,"5004":191,"5005":90,"5006":160,"5007":170,"5008":270,"5009":271,"5010":142,"5011":82,"5012":220,"5013":231,"5014":150,"5015":22,"5016":30,"5017":32,"5018":70,"5019":71,"5020":72,"5021":80,"5022":91,"5023":92,"5024":101,"5025":110,"5026":130,"5027":131,"5028":141,"5029":171,"5030":172,"5031":180,"5032":181,"5033":190,"5034":200,"5035":201,"5036":202,"5037":212,"5038":241,"5039":242,"5040":221,"5041":222,"5042":230,"5043":232,"5044":260,"5045":280,"5046":310,"5048":321,"5049":272,"5050":311,"5051":312,"5053":361,"5054":381,"5055":400,"5056":261,"5059":401,"5061":233,"5063":351,"5064":132,"5065":330,"5066":352,"5068":380,"5069":392,"5070":432,"5071":14,"5074":430,"5075":431,"5077":391,"5078":402,"5079":350,"5081":192,"5082":33,"5085":121,"5087":203,"5088":390,"5089":800,"5090":801,"5092":382,"5094":810,"5095":811,"5096":812,"5097":15,"5098":353,"5099":450,"5100":451,"5101":470,"5102":224,"5103":194,"5104":62,"5105":225,"5106":313,"5107":500,"5108":820,"5109":821,"5110":43,"5111":550,"5112":501,"5113":314,"5114":195,"5115":551,"5116":283,"5117":284,"5118":830,"5119":831,"5120":832,"5121":403,"5122":580,"5123":226,"5124":511,"5125":514,"5126":411,"5127":183,"5128":182,"5129":16,"5130":354,"5131":355,"5132":834,"5133":835,"5134":412,"5135":520,"5136":521,"5137":513,"5138":162,"5139":590,"5140":581,"5141":41,"5142":850,"5143":851,"5144":532,"5145":234,"5146":502,"5147":93,"5148":94,"5149":95,"5150":143,"5151":315,"5152":840,"5153":841,"5154":23,"5155":223,"5156":262,"5157":331,"5158":74,"5159":75,"5160":73,"5161":471,"5162":582,"5163":316,"5164":860,"5165":861,"5166":113,"5167":583,"5168":620,"5169":17,"5170":18,"5171":441,"5172":600,"5173":601,"5174":570,"5175":515,"5176":322,"5177":103,"5178":105,"5179":870,"5180":871}};
+ const form=document.createElement('section');form.id='bla';
+ form.innerHTML='<b>Blablalink</b> <select id="blaServer" aria-label="练度来源"><option value="intl">国际服</option></select><p>选择角色详情 JSON（character_details）。仅读取本地文件，未提供的研究与角色字段沿用原值。</p><input id="blaFile" type="file" accept=".json"><p id="blaInfo" role="status"></p><button id="blaApply" disabled>确认导入</button>';
+ document.querySelector('.importDialog').append(form);
+ const effects=new Map();
+ D.overload.forEach(g=>Object.entries(g.levels).forEach(([n,v])=>effects.set(String(v.seId),{key:g.key,level:+n})));
+ let list=[];
+ $('blaServer').onchange=()=>{list=[];$('blaFile').value='';$('blaApply').disabled=true;$('blaInfo').textContent=''};
+ $('blaFile').onchange=async e=>{
+  const file=e.target.files[0],source=$('blaServer').value;list=[];$('blaApply').disabled=true;
+  if(!file)return;
+  try{
+   const obj=JSON.parse(await file.text()),rows=obj.data?.character_details??obj.character_details??obj;
+   if(file!==e.target.files[0]||source!==$('blaServer').value)return;
+   if(!Array.isArray(rows))throw Error();
+   const bad=[];
+   for(const x of rows){
+    const rid=codes.intl[x.name_code],ch=D.roster.find(r=>r.rid===rid);
+    if(!ch||list.some(y=>y.rid===rid)){bad.push(x.name_code??'缺少编号');continue}
+    const gear={},patch={},skills={};let error=false;
+    const bt=P.limits(D,rid).find(b=>b.grade===x.grade&&b.core===x.core);
+    if(bt)patch.bt=bt.breakthrough;
+    for(const [dest,key] of [['attr','attractive_lv'],['cubeLv','harmony_cube_lv']])if(Number.isInteger(x[key])&&x[key]>=0)patch[dest]=x[key];
+    for(const [dest,key] of [['s1','skill1_lv'],['s2','skill2_lv'],['burst','ulti_skill_lv']])if(Number.isInteger(x[key])&&x[key]>=1&&x[key]<=10)skills[dest]=x[key];
+    const item=String(x.favorite_item_tid||'');
+    if(item.startsWith('2')||item.startsWith('1')&&/[12]$/.test(item)){
+     patch.coll=item.startsWith('2')?'SSR':item.endsWith('2')?'SR':'R';
+     if(Number.isInteger(x.favorite_item_lv))patch.collLv=x.favorite_item_lv;
+    }
+    ['head','torso','arm','leg'].forEach((k,i)=>{
+     const lv=x[k+'_equip_lv'],ids=[1,2,3].map(n=>x[k+'_equip_option'+n+'_id']);
+     if(lv==null&&ids.every(v=>v==null))return;
+     const g=gear[C.SLOTS[i]]={};
+     if(Number.isInteger(lv)&&lv>=0&&lv<=5)g.lv=lv;
+     if(ids.some(v=>v!=null)){
+      g.before=ids.map(v=>{if(v==null||Number(v)===0)return clone(EMPTY);const r=effects.get(String(v));if(!r)error=true;return r});
+     }
+    });
+    if(error||!Object.keys(gear).length&&!Object.keys(patch).length&&!Object.keys(skills).length&&!(x.lv>0)){bad.push(x.name_code);continue}
+    list.push({rid,name:ch.name,patch,skills,gear,level:x.lv});
+   }
+   $('blaInfo').textContent='可导入 '+list.length+' 名 · '+list.slice(0,4).map(x=>x.name).join('、')+'。将更新同名角色练度和当前装备，最高角色等级用作同步器参考。'+(bad.length?'跳过 '+bad.length+' 名（角色或效果未匹配） '+bad.slice(0,10).join('、'):'');
+   $('blaApply').disabled=!list.length;
+  }catch{list=[];$('blaInfo').textContent='无法读取，请检查角色详情 JSON。'}
+ };
+ $('blaApply').onclick=()=>{
+  if(!list.length)return;
+  rememberChar(state.loadout.rid);
+  let lv=0;
+  for(const x of list){
+   const rec=state.byChar[x.rid]??={};
+   Object.assign(rec,x.patch);rec.skills={...rec.skills,...x.skills};
+   const gear=normalizeGear(rec.gear||state.gearByChar[x.rid]);
+   for(const [k,g] of Object.entries(x.gear))Object.assign(gear[k],g);
+   rec.gear=state.gearByChar[x.rid]=normalizeGear(gear);
+   if(Number.isInteger(x.level)&&x.level>0&&x.level<=1400)lv=Math.max(lv,x.level);
+  }
+  const ch=list.find(x=>x.rid===state.loadout.rid)||list[0];
+  state.char=ch.name;state.loadout.rid=ch.rid;recallChar(ch.rid);
+  if(lv)state.loadout.level=lv;
+  renderAll();setMode('loadout');derivePanel();save(true);$('blaApply').disabled=true;
+  $('blaInfo').textContent='已导入 '+list.length+' 名，当前角色为 '+ch.name+'。请核对同步器、魔方和研究等级。';
+ };
+}
+
+function compute() { $("budget").hidden=!hasPanel();
     collectPanel();
     if (!hasPanel()) {
+      if($("base17"))$("base17").textContent="请先填写练度并推导面板";
       $("r-before").textContent = $("r-after").textContent = $("r-delta").textContent = "--";
       $("r-bp").textContent = $("r-totallevel").textContent = $("r-skillfactor").textContent = "--";
       $("r-gear-table").querySelector("tbody").innerHTML = "";
-      $("r-lines").innerHTML = '<p class="hint">请先完成左侧练度参数填写，面板三围为自动推导，无需手工输入。</p>';
+      $("r-lines").innerHTML = '<p class="hint">请先完成「角色练度」中的参数填写，面板三围为自动推导，无需手工输入。</p>';
       $("unit-table").innerHTML = "";
       $("m-cur").textContent = $("m-slotcur").textContent = $("m-minmax").textContent = "--";
       $("m-pct").textContent = $("m-mean").textContent = $("m-vs").textContent = $("m-pctgain").textContent = "--";
       $("m-hist").innerHTML = "";
       $("c-goal").textContent = $("c-per").textContent = $("c-p").textContent = "--";
       $("c-route").textContent = $("c-exp").textContent = "--";
-      setNotice("等待面板数据：请先在左侧选好角色与练度参数（面板三围会自动推导）", "");
+      setNotice("等待面板数据：请先在「角色练度」中选择角色并填写练度（面板三围会自动推导）", "");
       return;
     }
     // 面板已就绪：清掉初始化阶段留下的「等待面板数据」提示
@@ -942,7 +2314,7 @@
     var pf = profile();
     var res = C.compare(D.config, pf, D, flatGear("before"), flatGear("after"));
 
-    $("r-before").textContent = fmt(res.beforePower.value);
+    budget(res,pf);if(studioRefresh)studioRefresh(); $("r-before").textContent = fmt(res.beforePower.value);
     $("r-after").textContent = fmt(res.afterPower.value);
     var dEl = $("r-delta");
     dEl.textContent = sfmt(res.powerDelta);
@@ -1011,7 +2383,7 @@
    *   旧：期望总消耗 = 上锁一次性 + 每次重洗 × (1 / 一次性全命中率)
    *       —— 口径是「所有目标必须同一把同时命中」，三目标会算出几百颗，跟实际手感差一个量级。
    *   新：洗出一条就锁一条、逐条推进（子集 DP，精确值），三目标通常只有几十颗。
-   *       同时区分国服旧规则（可能抽出与当前完全相同的档位）与国际服新规则（排除原档位后重新归一）。
+   *       同时区分更新前模型（可能抽出与当前完全相同的档位）与更新后模型（排除原档位后重新归一）。
    */
   var SIM_MIN_TIER_DEFAULT = 10;   // 新设一条目标时，最低档数默认按 T10（通用毕业线）
   function renderSimSlotOptions() {
@@ -1171,7 +2543,7 @@
 
     var slot = state.sim.slot;
     var mode = state.sim.mode === "change" ? "change" : (state.sim.mode === "value" ? "value" : "auto");
-    var rule = state.sim.rule === "global" ? "global" : "cn";
+    var rule = "global";
     var tgt = ensureTargets(slot);
     var rolls = Math.max(200, Math.min(200000, Math.trunc(num($("m-rolls").value, 4000))));
 
@@ -1200,7 +2572,7 @@
     } else {
       var res = R.plan(simModel(), { lines: lines, targets: targets, mode: mode, rule: rule });
       $("c-goal").textContent = targets.length + " 条 · 已达成 " + (res.has || 0) + " 条 · "
-        + (rule === "global" ? "国际服新规则" : "国服旧规则");
+        + (rule === "global" ? "更新后模型" : "更新前模型");
       if (res.firstHitProb !== undefined && Number.isFinite(res.firstHitProb)) {
         $("c-p").textContent = (res.firstHitProb * 100).toFixed(res.firstHitProb < 0.01 ? 3 : 1) + "%";
         $("c-p").className = res.firstHitProb > 0 ? "pos" : "neg";
@@ -1225,8 +2597,8 @@
             + (Number.isFinite(res.rerolls) ? res.rerolls.toFixed(1) : "—") + " 次）+ 上锁 " + stones(res.lockStones) + " 颗";
         $("c-exp").textContent = "≈ " + stones(res.total) + " 颗";
         $("c-note").textContent = SIM_NOTE[mode] + (rule === "global"
-          ? "　国际服新规则：抽到与当前完全相同的档位会被排除后重抽，所以洗数值阶段更快。"
-          : "　国服旧规则：抽到与当前完全相同的档位也算一次结果。");
+          ? "　更新后模型：抽到与当前完全相同的档位会被排除后重抽，所以洗数值阶段更快。"
+          : "　更新前模型：抽到与当前完全相同的档位也算一次结果。");
       }
     }
 
@@ -1317,7 +2689,7 @@
     renderSimTargets();
     $("m-rolls").value = state.sim.rolls;
     $("m-mode").value = state.sim.mode || "auto";
-    $("m-rule").value = state.sim.rule === "global" ? "global" : "cn";
+    $("m-rule").value = "global";
     compute();
   }
   /* ---------------- 信息窗（InfoTip） ----------------
@@ -1353,8 +2725,8 @@
         + "九类词条里优越 / 攻击 / 暴伤 / 防御权重 10，其余 12；同一次重洗<b>类型不重复</b>。<br>"
         + "<b>石头</b>：每次重洗 <b>锁定条数 + 1</b> 颗；点锁定本身一次性付费，锁到 1 / 2 / 3 条累计 <b>2 / 5 / 9</b> 颗，解锁不退。<br>"
         + "<b>打法</b>：洗出一条就锁一条、逐条推进 —— 所以三条目标的期望消耗是几十颗，不是几百颗。<br>"
-        + "<b>服务器差异</b>：国服（旧规则）结果直接覆盖，可能抽出与当前完全相同的档位；"
-        + "国际服（新规则）会把与当前完全相同的档位排除后重新归一，因此<b>洗数值阶段更快</b>。"
+        + "<b>版本差异</b>：更新前结果直接覆盖，可能抽出与当前完全相同的档位；"
+        + "更新后模型会把与当前完全相同的档位排除后重新归一，因此<b>洗数值阶段更快</b>。"
     }
   };
   var _openTip = null;
@@ -1776,8 +3148,8 @@
     });
     /* 洗练满意 → 把「洗练目标」固化为「当前装备」并保存（装备套装随存档一起落盘） */
     $("btn-commit-after").addEventListener("click", function () {
-      if (!hasPanel()) { setNotice("请先在左侧选好角色与练度参数（面板三围会自动推导）", "error"); return; }
-      if (!window.confirm("把「洗练目标」覆盖为「当前装备」并保存？原「当前装备」词条将被替换。")) return;
+      if (!hasPanel()) { setNotice("请先在「角色练度」中选择角色并填写练度（面板三围会自动推导）", "error"); return; }
+      if (!window.confirm((C.SLOTS.some(s=>state.gear[s].before.some(b=>b.level===15&&!state.gear[s].after.some(a=>a.key===b.key&&a.level===15)))?"注意：将失去 15 阶词条。":"")+"把「洗练目标」覆盖为「当前装备」并保存？原「当前装备」词条将被替换。")) return;
       C.SLOTS.forEach(function (s) { state.gear[s].before = clone(state.gear[s].after); });
       gearDirty = false;
       renderGear(); derivePanel(); renderGearState(); save(true);
@@ -1807,8 +3179,8 @@
       renderSimTargets(); renderSim(profile()); save(true);
     });
     $("m-rule").addEventListener("change", function () {
-      state.sim.rule = $("m-rule").value === "global" ? "global" : "cn";
-      renderSim(profile()); save(true);
+      state.sim.rule = "global";
+      compute(); save(true);
     });
     $("m-rolls").addEventListener("input", function () {
       state.sim.rolls = Math.max(200, Math.min(200000, Math.trunc(num($("m-rolls").value, 4000))));

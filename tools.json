@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-13",
+  "updatedAt": "2026-12-29",
   "_note": "viewId 必须与 css/style.css 中各工具容器选择器一致（#appPlanner / #appModStats / #appAvatarFrame / #appRerollStats / #appCombatPowerBeta）。外壳默认按 app_<id> 生成容器 id，与 CSS 不符会导致容器拿不到样式——典型症状是头像预览的全屏 flex 布局失效、iframe 退回默认 150px 高。",
   "tools": [
     {
@@ -25,7 +25,7 @@
       "name": "定制模组统计",
       "icon": "assets/nav_modstats.webp",
       "type": "web",
-      "entry": "mod_stats.html?v=20261120d",
+      "entry": "mod_stats.html?v=r126",
       "viewId": "appModStats",
       "frameId": "modStatsFrame",
       "version": "1.0.0",
@@ -42,7 +42,7 @@
       "name": "头像与称号",
       "icon": "assets/tab_avatar.png",
       "type": "web",
-      "entry": "avatar/index.html",
+      "entry": "avatar/index.html?v=r126",
       "viewId": "appAvatarFrame",
       "frameId": "avatarFrame",
       "fullscreen": true,
@@ -73,10 +73,10 @@
     },
     {
       "id": "combat_power_beta",
-      "name": "战力计算Beta",
+      "name": "战力与洗练",
       "icon": "assets/nav_combatpower.webp",
       "type": "web",
-      "entry": "combat_power_beta/index.html?v=20261117a",
+      "entry": "combat_power_beta/index.html?v=r126",
       "viewId": "appCombatPowerBeta",
       "frameId": "combatPowerBetaFrame",
       "version": "1.0.1",

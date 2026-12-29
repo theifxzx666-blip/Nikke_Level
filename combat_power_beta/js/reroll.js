@@ -435,6 +435,18 @@
     var sol = makeSolver(model, lines, targets, rule);
     var locked = bitCount(okMask);
     var lockS = lockUpCost(0, locked);
+    // 单条待提升时按当前档求解。排除原档后 E_i=1-p_i+Σ(未达标 j 的 p_j E_j)。
+    if (rule === "global" && need === 1) {
+      const idx = present.findIndex(t => t >= 0 && !(okMask & (1 << t)));
+      const goal = targets[present[idx]].minTier, level = lines[idx].level;
+      if(level > 0){
+        const fail = TIER_WEIGHT.slice(0,goal-1).map(w=>w/TIER_TOTAL);
+        const rolls = 1 - TIER_WEIGHT[level-1]/TIER_TOTAL + fail.reduce((s,p)=>s+p*(1-p),0)/tierOkProb(goal);
+        const spent = rolls*(locked+1);
+        return {ok:true,done:false,has,need,rerolls:rolls,rerollStones:spent,lockStones:lockS,
+          total:spent+lockS,firstHitProb:tierOkProb(goal,level),nameStones:0,valueStones:spent+lockS};
+      }
+    }
     var rec = sol.value(present, okMask);
     if (!Number.isFinite(rec.c)) return { ok: false, reason: "unreachable", has: has, need: need };
     var v = lockS + rec.c;
@@ -530,6 +542,8 @@
     var k0 = 0;
     for (i = 0; i < 3; i++) if (present0[i] >= 0) k0++;
     var has0 = bitCount(okMask0);
+    // 已集齐目标类型时，只锁已达标行，未达标行直接重设数值。
+    if (k0 === targets.length) return planValue(model, lines, targets, rule);
     if (has0 >= targets.length) {
       return { ok: true, done: true, has: has0, need: 0, total: 0, rerolls: 0, rerollStones: 0, lockStones: 0, firstHitProb: 0 };
     }
@@ -618,7 +632,7 @@
     var lines = normLines(opts.lines);
     var targets = normTargets(opts.targets);
     var rule = opts.rule === "global" ? "global" : "cn";
-    var mode = opts.mode === "value" ? "value" : "change";
+    var mode = opts.mode === "value" ? "value" : "change"; if(opts.locks) targets=lines.map((r,i)=>({key:r.key,minTier:opts.locks[i]?1:16})).filter(r=>r.key);
     var map = presentMap(lines, targets);
     var okMask = okMaskOf(lines, targets, map);
 

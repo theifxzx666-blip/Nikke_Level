@@ -41,6 +41,7 @@
 
   /* ---------- 读取注册表 ---------- */
   function loadTools() {
+    if (location.protocol === "file:" && window.localToolList) return Promise.resolve(window.localToolList);
     var url = "tools.json?ts=" + Date.now();
     if (window.fetch) {
       return fetch(url, { cache: "no-store" }).then(function (r) {
@@ -94,7 +95,9 @@
       b.className = "app-nav-btn";
       b.setAttribute("data-app", viewIdOf(t));
       b.setAttribute("data-tool", t.id);
-      var label = document.createTextNode(t.name || t.id);
+      var label = document.createElement("span");
+      label.textContent = t.name || t.id;
+      b.setAttribute("aria-label", label.textContent);
       if (t.icon) {
         var img = document.createElement("img");
         img.className = "app-nav-icon";
@@ -146,6 +149,7 @@
           (body && body.scrollHeight) || 0,
           (doc.documentElement && doc.documentElement.scrollHeight) || 0
         );
+        if (body && ['modules','power'].includes(body.dataset.page)) h = body.scrollHeight + body.offsetTop;
         if (h <= 0) h = (appEl && appEl.getBoundingClientRect().height) || 0;
         if (h > 0) iframe.style.height = (h + 6) + "px";
       }
@@ -193,6 +197,8 @@
     });
     // hero（顶图 + 工具按钮）仅对计算器（inline 视图）有意义
     var isInline = !!t.inline;
+    var hub = document.getElementById("hubTop"), route = document.getElementById("nkRoute");
+    if (hub && route) (isInline ? hub : document.body).appendChild(route);
     var toolbar = document.querySelector(".hero-toolbar");
     if (toolbar) toolbar.style.display = isInline ? "" : "none";
     document.body.classList.toggle("tool-mode", !isInline);
@@ -231,6 +237,10 @@
         if (!tools.length) throw new Error("tools.json 为空或格式不符");
         renderNav();
         bindLegacyButtons();
+        window.addEventListener("hashchange", function () {
+          var id = location.hash.slice(1);
+          if (id !== activeId) switchTo(findTool(id) ? id : tools[0].id);
+        });
         var want = (location.hash || "").replace(/^#/, "");
         switchTo(findTool(want) ? want : (tools[0] && tools[0].id) || DEFAULT_ID);
       })
