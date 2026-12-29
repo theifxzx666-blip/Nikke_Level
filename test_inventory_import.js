@@ -112,3 +112,18 @@ assert.deepEqual(M.bulk(order),['trusted']);
 const partial=[stack('blue','pending'),stack('purple')];
 M.orderHints(partial);
 assert.ok(!partial[0].suggestion&&!partial[1].suggestHour);
+
+const monthCase=()=>({...clone(trusted),label:M.specials.growth,hours:null,special:'growth',evidence:{...clone(trusted.evidence),mark:{band:'gold',p:{score:.94},specialScores:[{label:'monthly',score:.85},{label:'suite',score:.45}]}}});
+const monthA=monthCase(),monthB=monthCase();
+M.orderHints([monthA,trusted,{...trusted,hours:1}]);
+assert.equal(M.confidence(monthA).level,'high');
+M.orderHints([trusted,duplicate,monthB]);
+assert.equal(M.confidence(monthB).level,'review');
+const ambiguousMonth=monthCase();ambiguousMonth.evidence.mark.weakMonth=true;
+M.orderHints([ambiguousMonth,trusted,duplicate]);
+assert.equal(M.confidence(ambiguousMonth).level,'review');
+assert.equal(M.confidence({...resource,issues:['低清持有量，请核对位数与单位']}).level,'review');
+
+assert.equal(order[5].unknownBundle,true);
+assert.equal(M.target(order[5]),null);
+assert.throws(()=>M.selection([{...order[5],hours:24,selected:true}]));

@@ -130,6 +130,7 @@
     const supply=rows.slice(0,Math.max(first,0)).filter(c=>c.special==='pending');
     const suites=rows.filter(c=>c.label==='成长套组'&&!c.hours);
     for(const [i,c] of rows.entries()){
+      if(c.special==='growth'&&anchored&&i<first&&band(c)==='gold'&&rows.filter(x=>x.special==='growth').length===1)c.evidence.orderedMonth=true;
       if(c.evidence?.mark?.weakMonth){
         if(!anchored||i>=first||!c.value){c.likely=false;c.label='';c.special=null;continue;}
         c.hint='金底月箱图案较模糊，位于小时箱之前，请复核';
@@ -142,7 +143,12 @@
       }else if(suites.includes(c)){
         const group=suites.filter(x=>band(x)===band(c));
         const choices={blue:[4,2,1],purple:[12,8]}[band(c)];
-        if(band(c)==='gold')c.hint='金底可能为24或48小时，也可能是活动箱，仅支持24小时';
+        if(band(c)==='gold'){
+          c.unknownBundle=true;
+          c.hint=suites.some(x=>rows.indexOf(x)<i&&['blue','purple'].includes(band(x)))?'金底 · 顺序异常，可能为活动箱':'金底 · 可能为24或48小时，也可能是活动箱';
+          c.label='';
+          c.issues=['红边箱可能为活动箱。仅确认是成长套组且时长受支持时才选择箱型和小时档'];
+        }
         if(!choices)continue;
         const start=rows.indexOf(group[0]);
         if(anchored&&start>last&&group.length===choices.length&&group.every((x,j)=>rows[start+j]===x)){
@@ -162,7 +168,7 @@
     if(c.progress){
       return e.textConfidence>=.94&&e.minCharConfidence>=.85?{level:'high',reason:'栏目与进度文字清晰'}:review('进度文字需复核');
     }
-    if(c.issues?.some(t=>/分歧|不同|不一致|不清|疑似|不完整|相近|扩大|仅一次|未读出|裁切|按箱内颜色/.test(t)))return review('读数或分类需复核');
+    if(c.issues?.some(t=>/低清|分歧|不同|不一致|不清|疑似|不完整|相近|扩大|仅一次|未读出|裁切|按箱内颜色/.test(t)))return review('读数或分类需复核');
     if(c.resource){
       return e.score>=.88&&e.agreement>=2&&e.textConfidence>=.94&&(e.holding||e.p?.score>=.83)?{level:'high',reason:'资源图标与多次读数一致'}:review('资源数量或单位需复核');
     }
@@ -172,7 +178,7 @@
     if(values.filter(v=>v===n).length<2||new Set(values).size!==1||!(m.p?.score>=.83)||!(e.textConfidence>=.94))return review('数量需复核');
     if(c.special==='growth'){
       const a=m.specialScores||[];
-      return a[0]?.label==='monthly'&&a[0].score>=.88&&a[0].score-a[1]?.score>=.18?{level:'high',reason:'独立箱型与多次读数一致'}:review('箱型需复核');
+      return a[0]?.label==='monthly'&&(a[0].score>=.88&&a[0].score-a[1]?.score>=.18||e.orderedMonth&&a[0].score>=.82&&a[0].score-a[1]?.score>=.25)?{level:'high',reason:'独立箱型与多次读数一致'}:review('箱型需复核');
     }
     if(!(m.hour?.score>=.86&&m.hour.gap>=.025))return review('小时标签需复核');
     const color=colorLabels[e.color],a=e.iconScores||[],icon=a[0]?.label===c.label&&a[0].score>=.78&&a[0].score-a[1]?.score>=.08;

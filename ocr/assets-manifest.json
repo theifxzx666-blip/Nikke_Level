@@ -1,5 +1,5 @@
 {
-  "version": "20261230e",
+  "version": "20261230f",
   "runtime": "onnxruntime-web 1.31.1",
   "dictionaryEntries": 18708,
   "modelSource": "RapidOCR 3.10.0 default_models.yaml SHA256 verified",
@@ -22,8 +22,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 7985,
-      "sha256": "6eed9053975a27011f5e5c6a522b66d77de02039efb111f0dc3afa785942eb7a"
+      "bytes": 9040,
+      "sha256": "fd36309af173c258c55894d01d21f69514c489dcf8146240ed009641f7a02c94"
     },
     {
       "path": "engine.js",
@@ -72,8 +72,8 @@
     },
     {
       "path": "import-ui.js",
-      "bytes": 27322,
-      "sha256": "1a104c13b57f89f62dd24545cd094d532a50d54d3dab32b0ae433b62f252e129"
+      "bytes": 27382,
+      "sha256": "8d07b0fb9b1e8720b813c7ee7ef5ac5069224f3ebbfcc1fa23e6ecdf972d03f8"
     },
     {
       "path": "import.css",
@@ -87,8 +87,8 @@
     },
     {
       "path": "model.js",
-      "bytes": 11575,
-      "sha256": "5462ba85cf6f5ba850827c780ef15301e6391393ead13712b46f2721cadb2b00"
+      "bytes": 12096,
+      "sha256": "a940c0b63205552c1ab428e0261b9bc15d4fb3e6d1fee6a23f53e7c0c54f7bfe"
     },
     {
       "path": "models/PP-OCRv6_det_tiny.onnx",
@@ -137,8 +137,8 @@
     },
     {
       "path": "worker.js",
-      "bytes": 17492,
-      "sha256": "fc16dd05fa7ce4b95d084c03ae5f9c5a0dda1b27f9b8330369e1f752b39184d6"
+      "bytes": 22394,
+      "sha256": "b1f4f780ca48547f03679e9a99177b181120ad67db3d4d2bd4abc8219b199ec4"
     }
   ],
   "sources": {
@@ -161,5 +161,5 @@
     "resourceIcons": "User material screenshot set index 19, normalized to 32px, upper region grayscale templates",
     "specialIcons": "母体A官方Icon与本工位既有用户截图裁片，来源摘要/坐标见special-templates.json；同图标箱仅确定家族，型号需人工确认"
   },
-  "totalBytes": 54759374
+  "totalBytes": 54765912
 }

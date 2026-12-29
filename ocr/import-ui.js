@@ -153,13 +153,13 @@
       const name=make('strong'),amount=make('b'),previous=make('small');
       function refresh(){
         const key=NikkeImportModel.target(c);
-        name.textContent=(c.special==='pending'?'自选补给箱':c.label||'待核对')+(c.hours?' · '+c.hours+'小时':'');
+        name.textContent=(c.unknownBundle&&!c.label?'红边箱待确认':c.special==='pending'?'自选补给箱':c.label||'待核对')+(c.hours?' · '+c.hours+'小时':'');
         previous.textContent='原值 '+(prior[key]||'—');
         amount.textContent=c.value||'待补充';
       }
       const edit=button('修改',()=>{
         const editing=row.classList.toggle('editing');edit.textContent=editing?'收起':'修改';
-        if(editing)(c.special==='pending'?label:c.label==='成长套组'&&!c.hours?hour:qty).focus();refresh();
+        if(editing)(c.special==='pending'||!c.label?label:c.label==='成长套组'&&!c.hours?hour:qty).focus();refresh();
       });
       if(row.classList.contains('editing'))edit.textContent='收起';
       summary.append(name,edit);
@@ -168,7 +168,7 @@
       if(c.hint){
         const hint=make('small','','ocr-order');
         details.append(make('p',c.hint));
-        if(!c.suggestion&&!c.suggestHour)hint.textContent=c.special==='pending'?'待确认箱型':c.special==='growth'?'核对月箱':c.hint.includes('金底')?'金底 · 核对时长':c.hint.includes('可能为 ')?c.hint.split('可能为 ')[1].split('，')[0]:'核对时长';
+        if(!c.suggestion&&!c.suggestHour)hint.textContent=c.special==='pending'?'待确认箱型':c.special==='growth'?'核对月箱':c.hint.includes('金底')?'金底 · 排除活动箱':c.hint.includes('可能为 ')?c.hint.split('可能为 ')[1].split('，')[0]:'核对时长';
         summary.append(hint);
         if(c.suggestion||c.suggestHour){
           const adopt=button(c.suggestion?'确认 '+(c.suggestion==='ark'?'方舟Ⅰ':'挑战者'):'确认 '+c.suggestHour+' 小时',()=>{
@@ -232,7 +232,7 @@
         const fingerprint=globalThis.crypto?.subtle?[...new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()))].map(n=>n.toString(16).padStart(2,'0')).join(''):null;
         if(token!==job)return;
         const cached=fingerprint&&recognized.get(fingerprint);
-        if(!worker&&!cached)worker=new Worker(new URL('worker.js?v=20261230e',base));
+        if(!worker&&!cached)worker=new Worker(new URL('worker.js?v=20261230f',base));
         const result=cached||await new Promise(resolve=>{
           pending=resolve;
           worker.onmessage=event=>{
@@ -300,7 +300,7 @@
   let rulesPromise;
   function rules() {
     if(window.NikkeImportModel)return Promise.resolve();
-    if(!rulesPromise)rulesPromise=new Promise((resolve,reject)=>{const s=make('script');s.src=new URL('model.js?v=20261230e',base);s.onload=resolve;s.onerror=()=>{rulesPromise=null;s.remove();reject(Error('识图组件加载失败，请重试'));};document.head.append(s);});
+    if(!rulesPromise)rulesPromise=new Promise((resolve,reject)=>{const s=make('script');s.src=new URL('model.js?v=20261230f',base);s.onload=resolve;s.onerror=()=>{rulesPromise=null;s.remove();reject(Error('识图组件加载失败，请重试'));};document.head.append(s);});
     return rulesPromise;
   }
   async function open() {
