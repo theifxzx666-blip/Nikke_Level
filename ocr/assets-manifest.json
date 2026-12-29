@@ -1,5 +1,5 @@
 {
-  "version": "20261230a",
+  "version": "20261230b",
   "runtime": "onnxruntime-web 1.31.1",
   "dictionaryEntries": 18708,
   "modelSource": "RapidOCR 3.10.0 default_models.yaml SHA256 verified",
@@ -22,13 +22,13 @@
     },
     {
       "path": "README.md",
-      "bytes": 6272,
-      "sha256": "8bc0b2f02fda47668ea9a3dffbf7193dc22961316cdf8c4fc159ce0140208c2a"
+      "bytes": 7300,
+      "sha256": "9d24770d10c8ebd16289eacfeddfeca0b236a0d584e91a768c248c701513d12c"
     },
     {
       "path": "engine.js",
-      "bytes": 9863,
-      "sha256": "cdd1173105a6249baed077ffdf0681f063f906577c4c1bcf22209e90feb01e0b"
+      "bytes": 10135,
+      "sha256": "463dd2dcf3da5bb8ecded6ebc56b6273b7c3594c2ea6b889224de7eea99c02b4"
     },
     {
       "path": "glyphs.js",
@@ -72,13 +72,13 @@
     },
     {
       "path": "import-ui.js",
-      "bytes": 24811,
-      "sha256": "2c8fbd55b2d32aadc184f17c1d745cd668447ed0fa7cbbbbcce4f36ae4c5fd8e"
+      "bytes": 26601,
+      "sha256": "00f47e138b8dd949f44ff77d1220250732cf064b50061142ed35cdc0f9aaf673"
     },
     {
       "path": "import.css",
-      "bytes": 10872,
-      "sha256": "6ae178b501c5717ee66c27c64c3fad2d68bc3d91219ed00b23489154c3622f68"
+      "bytes": 11220,
+      "sha256": "c32497ba71c1d705220074a6454a5540264afafa04a98d81e01729fcd8a5aadd"
     },
     {
       "path": "layout.js",
@@ -87,8 +87,8 @@
     },
     {
       "path": "model.js",
-      "bytes": 6939,
-      "sha256": "3383a696d835fee1a52324be309eeaa71d779aa588dbe5efd7308063ec100dc5"
+      "bytes": 9452,
+      "sha256": "cdc4a13bb34886815c4d3d71a0e1efa8e4a457ad638afdd16ed3e9087950246e"
     },
     {
       "path": "models/PP-OCRv6_det_tiny.onnx",
@@ -137,8 +137,8 @@
     },
     {
       "path": "worker.js",
-      "bytes": 15096,
-      "sha256": "08b3a7f1ef51f25c047ed7684b989eb0bb51fcdc4e3c506ea4fbaa36c2687653"
+      "bytes": 16727,
+      "sha256": "b709915a1417b2df74a401b1f10ea92dc38823a8f48d3aa7b74a63fb7b7dfc16"
     }
   ],
   "sources": {
@@ -161,5 +161,5 @@
     "resourceIcons": "User material screenshot set index 19, normalized to 32px, upper region grayscale templates",
     "specialIcons": "母体A官方Icon与本工位既有用户截图裁片，来源摘要/坐标见special-templates.json；同图标箱仅确定家族，型号需人工确认"
   },
-  "totalBytes": 54741247
+  "totalBytes": 54748829
 }

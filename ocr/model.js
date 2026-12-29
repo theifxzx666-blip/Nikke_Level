@@ -41,14 +41,15 @@
   }
   const progress={current:'同步器等级',normal_stage:'普通战役',hard_stage:'困难战役'};
   function profile(lines){
-    const out=[],items=lines.map(l=>({...l.box,t:normalize(l.text).toUpperCase()}));
+    const out=[],items=lines.map(l=>({...l.box,t:normalize(l.text).toUpperCase(),charConf:l.charConf,minCharConf:l.minCharConf}));
     const X=a=>a.x+a.w/2,Y=a=>a.y+a.h/2;
     function add(key,a,b,value){
       if(out.some(c=>c.progress===key))return;
       const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y);
       out.push({id:key,progress:key,label:progress[key],value,selected:false,likely:true,
         rect:[x,y,Math.max(a.x+a.w,b.x+b.w)-x,Math.max(a.y+a.h,b.y+b.h)-y],
-        raw:[a.t,b.t],issues:[key==='current'?'请核对当前同步等级':'请核对难度和关卡']});
+        raw:[a.t,b.t],issues:[key==='current'?'请核对当前同步等级':'请核对难度和关卡'],
+        evidence:{textConfidence:Math.min(a.charConf??0,b.charConf??0),minCharConfidence:Math.min(a.minCharConf??0,b.minCharConf??0)}});
     }
     for(const a of items){
       if(a.t.endsWith('同步等级')||a.t==='增强'){
@@ -119,5 +120,38 @@
   function compare(changes, before, current) {
     return changes.filter(c => !Object.prototype.hasOwnProperty.call(current,c.key) || before[c.key] !== current[c.key]).map(c => c.key);
   }
-  return {profile,progress,resources,specials,amount,labels, hours, colorLabels, normalize, count, hour, key, target, observations, selection, compare};
+  function confidence(c){
+    const review=reason=>({level:'review',reason});
+    if(!c.likely||!target(c))return review(c.special==='pending'?'需确认具体箱型':'需补充箱型或时长');
+    try{selection([{...c,selected:true}]);}catch(e){return review('需补充完整读数');}
+    if(c.edited)return review('已手动修改，请核对后勾选');
+    const e=c.evidence||{},m=e.mark||{};
+    if(c.progress){
+      return e.textConfidence>=.94&&e.minCharConfidence>=.85?{level:'high',reason:'栏目与进度文字清晰'}:review('进度文字需复核');
+    }
+    if(c.issues?.some(t=>/分歧|不同|不一致|不清|疑似|不完整|相近|扩大|仅一次|未读出|裁切|按箱内颜色/.test(t)))return review('读数或分类需复核');
+    if(c.resource){
+      return e.score>=.88&&e.agreement>=2&&e.textConfidence>=.94&&(e.holding||e.p?.score>=.83)?{level:'high',reason:'资源图标与多次读数一致'}:review('资源数量或单位需复核');
+    }
+    if(c.special&&c.special!=='growth')return review('同图标箱型需人工确认');
+    if(c.label==='成长套组'&&!m.hour)return review('成长套组时长需人工确认');
+    const values=(e.counts||[]).filter(n=>n!==null),n=count(c.value);
+    if(values.filter(v=>v===n).length<2||new Set(values).size!==1||!(m.p?.score>=.83)||!(e.textConfidence>=.94))return review('数量需复核');
+    if(c.special==='growth'){
+      const a=m.specialScores||[];
+      return a[0]?.label==='monthly'&&a[0].score>=.88&&a[0].score-a[1]?.score>=.18?{level:'high',reason:'独立箱型与多次读数一致'}:review('箱型需复核');
+    }
+    if(!(m.hour?.score>=.86&&m.hour.gap>=.025))return review('小时标签需复核');
+    const color=colorLabels[e.color],a=e.iconScores||[],icon=a[0]?.label===c.label&&a[0].score>=.78&&a[0].score-a[1]?.score>=.08;
+    return color===c.label||icon?{level:'high',reason:'箱型、小时和多次读数一致'}:review('箱型需复核');
+  }
+  function bulk(candidates){
+    const groups=observations(candidates),ids=[],selected=new Set(candidates.filter(c=>c.selected).map(target).filter(Boolean));
+    for(const [key,group] of groups){
+      if(selected.has(key)||group.conflict)continue;
+      const c=group.items.find(c=>confidence(c).level==='high');if(c)ids.push(c.id);
+    }
+    return ids;
+  }
+  return {profile,progress,resources,specials,amount,labels, hours, colorLabels, normalize, count, hour, key, target, observations, selection, compare,confidence,bulk};
 });

@@ -182,7 +182,9 @@
   async function recOne(src, box) {
     var nh = REC_H;
     var nw = Math.max(4, Math.round(box.w * nh / box.h));
-    var id = toImageData(cropOf(src, box), nw, nh, true);
+    var region=cropOf(src, box);
+    var id = toImageData(region, nw, nh, true);
+    region.width=region.height=1;
     var input = new ort.Tensor('float32', toNCHW(id), [1, 3, nh, nw]);
     var res;
     try { res = await state.rec.run({ x: input }); } finally { input.dispose(); }
@@ -190,7 +192,7 @@
     var dims = logits.dims;                  // [1, T, C]
     var T = dims[1], C = dims[2], data = logits.data;
 
-    var txt = '', prev = -1, confSum = 0;
+    var txt = '', prev = -1, confSum = 0, charSum=0, charMin=1, charCount=0;
     for (var t = 0; t < T; t++) {
       var base = t * C, best = 0, bestI = 0;
       for (var c = 0; c < C; c++) {
@@ -200,12 +202,12 @@
       confSum += best;
       if (bestI !== BLANK && bestI !== prev) {
         var ch = state.dict[bestI - 1];
-        if (ch != null) txt += ch;
+        if (ch != null) {txt += ch;charSum+=best;charMin=Math.min(charMin,best);charCount++;}
       }
       prev = bestI;
     }
     Object.keys(res).forEach(function(k) { res[k].dispose(); });
-    return { text: txt, conf: confSum / Math.max(1, T) };
+    return { text: txt, conf: confSum / Math.max(1, T), charConf:charSum/Math.max(1,charCount), minCharConf:charCount?charMin:0 };
   }
 
   /* 从任意图源裁一块，返回可直接 drawImage 的 canvas */
@@ -266,7 +268,7 @@
     for (var i = 0; i < boxes.length; i++) {
       var r = await recOne(src, boxes[i]);
       if (r.text.trim()) {
-        lines.push({ text: r.text, norm: normalizeText(r.text), conf: r.conf, box: boxes[i] });
+        lines.push({ text: r.text, norm: normalizeText(r.text), conf: r.conf, charConf:r.charConf, minCharConf:r.minCharConf, box: boxes[i] });
       }
     }
     return { lines: lines, detMs: t1 - t0, recMs: Date.now() - t1 };

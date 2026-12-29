@@ -73,3 +73,32 @@ assert.equal(classify([{label:'supply',score:.8},{label:'suite',score:.78}],{red
 assert.equal(classify([{label:'suite',score:.88},{label:'supply',score:.72}],{red:170,blue:2,yellow:4}),'suite');
 assert.equal(classify([{label:'suite',score:.88},{label:'supply',score:.72}],{red:4,blue:2,yellow:170}),null);
 console.log('special boxes: field whitelist, ambiguity, missing hours, zero, duplicate observations and lookalike rejection passed');
+// Bulk selection requires independent type/hour/quantity evidence and never adds snapshots.
+const trusted={id:'trusted',label:'芯尘盒',hours:2,value:'61',likely:true,selected:false,issues:[],
+ evidence:{color:'red',counts:[61,61],textConfidence:.98,mark:{p:{score:.92},hour:{h:2,score:.96,gap:.05}}}};
+const clone=c=>JSON.parse(JSON.stringify(c));
+assert.equal(M.confidence(trusted).level,'high');
+assert.deepEqual(M.bulk([trusted]),['trusted']);
+for(const change of [c=>{delete c.evidence.mark.p;},c=>{c.evidence.textConfidence=.8;},c=>{c.evidence.counts=[61,67];},c=>{c.evidence.mark.hour.gap=.01;},c=>{c.evidence.color='yellow';},c=>{c.edited=true;},c=>{c.value='';},c=>{c.hours=null;},c=>{c.likely=false;},c=>{c.issues=['末位笔画与文字读数不一致，请核对 1 或 7'];}]){
+ const c=clone(trusted);change(c);assert.equal(M.confidence(c).level,'review');assert.deepEqual(M.bulk([c]),[]);
+}
+assert.equal(M.confidence({...trusted,value:'0',evidence:{...trusted.evidence,counts:[0,0]}}).level,'high');
+const duplicate={...clone(trusted),id:'duplicate',value:'061'};
+assert.deepEqual(M.bulk([trusted,duplicate]),['trusted']);
+assert.deepEqual(M.bulk([trusted,{...duplicate,value:'62'}]),[]);
+assert.deepEqual(M.bulk([trusted,{...duplicate,value:''}]),[]);
+const explicit={...duplicate,selected:true,edited:true};
+assert.deepEqual(M.bulk([trusted,explicit]),[]);assert.equal(explicit.selected,true);
+const resource={id:'resource',resource:'bare_credit',likely:true,value:'1.2M',evidence:{score:.95,agreement:2,textConfidence:.98,p:{score:.91}}};
+assert.equal(M.confidence(resource).level,'high');
+assert.deepEqual(M.bulk([resource,{...resource,id:'equivalent',value:'1200K'}]),['resource']);
+assert.equal(M.confidence({...resource,evidence:{...resource.evidence,agreement:1}}).level,'review');
+for(const special of ['ark','challenger','pending'])assert.equal(M.confidence({...trusted,special}).level,'review');
+assert.equal(M.confidence({...trusted,label:'成长套组'}).level,'review');
+const monthly={...clone(trusted),special:'growth'};monthly.evidence.mark.specialScores=[{label:'monthly',score:.95},{label:'supply',score:.6}];
+assert.equal(M.confidence(monthly).level,'high');
+monthly.evidence.mark.specialScores[1].score=.94;assert.equal(M.confidence(monthly).level,'review');
+const progressLines=[{...line('同步等级',0,120),charConf:.99,minCharConf:.98},{...line('Lv550',210,120),charConf:.98,minCharConf:.97}];
+assert.equal(M.confidence(M.profile(progressLines)[0]).level,'high');
+assert.equal(M.confidence(results[0]).level,'review');
+console.log('trusted bulk: fail-closed evidence, manual edits, conflicts, equivalent units, explicit choices, ambiguity and progress confidence passed');
