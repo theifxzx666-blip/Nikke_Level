@@ -4,6 +4,23 @@
 (function (global) {
   "use strict";
 
+  var EVENT_NAMES = {
+    'large28map|2026-10-21': 'Lie cause Recoil',       /* 莉可丽丝联动 · 28 天带地图 */
+    'small14|2026-11-04': 'TRUE FLAVOR 真味心意',
+    'large21|2026-11-18': 'GODDESS FALL 女神陨落',
+    'large21map|2026-12-02': 'COINS IN RUSH 金币追逐战',   /* R112：21 天带地图大活动（官方 12-02 04:00 ~ 12-23 03:59） */
+    'large21|2026-12-16': 'ICE DRAGON SAGA 冰龙传奇',
+    'large21|2026-12-30': 'ARK GUARDIAN 方舟守护者',   /* 官方 12-30 04:00 ~ 01-20 03:59，21 天无地图 */
+    'small14|2027-01-06': 'Arcane Archive 秘密档案',
+    'small14|2027-01-13': 'SIN EDITOR 罪孽编者',
+    'large21map|2027-01-27': 'STAR ANIS 星之阿妮斯',   /* 春节版本，21 天带地图 */
+    'large21|2027-02-10': '待定',                       /* R120：21 天待定档，官宣后替换模板与名称 */
+    'large21|2027-02-24': '待定'                        /* R120：21 天待定档，官宣后替换模板与名称 */
+  };
+  function activityName(a) {
+    return a ? EVENT_NAMES[a.template + "|" + a.start_date] || "" : "";
+  }
+
   var C = global.NikkeCore;
   var RESOURCES = C.RESOURCES;              // ["credit", "battle_data", "core_dust"]
   var RES = ["credit", "battle", "dust"];   // 引擎侧三资源键
@@ -510,6 +527,7 @@
     setTemplates: setTemplates,
     getTemplates: getTemplates,
     templateList: templateList,
+    activityName: activityName,
     /* 引擎移植（node 侧测试可直接调用） */
     instantiate: instantiate,
     instantiateWithEnd: instantiateWithEnd,

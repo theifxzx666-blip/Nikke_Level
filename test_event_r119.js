@@ -106,17 +106,23 @@ Object.keys(BASE).forEach((id) => {
 /* ---------- ③ v16.js 预置行 ---------- */
 const v16 = fs.readFileSync(path.join(__dirname, "js", "v16.js"), "utf8");
 [
-  "'large28map|2026-10-21': 'Lie cause Recoil'",
-  "'small14|2026-11-04': 'TRUE FLAVOR 真味心意'",
-  "'large21|2026-11-18': 'GODDESS FALL 女神陨落'",
-  "'large21map|2026-12-02': 'COINS IN RUSH 金币追逐战'",
-  "'large21|2026-12-16': 'ICE DRAGON SAGA 冰龙传奇'",
-  "'large21|2026-12-30': 'ARK GUARDIAN 方舟守护者'",
-  "'small14|2027-01-06': 'Arcane Archive 秘密档案'",
-  "'small14|2027-01-13': 'SIN EDITOR 罪孽编者'",
-  "'large21map|2027-01-27': 'STAR ANIS 星之阿妮斯'",
-  "'large21|2027-02-10': '待定'",
-  "'large21|2027-02-24': '待定'",
+  ["large28map","2026-10-21","Lie cause Recoil"],
+  ["small14","2026-11-04","TRUE FLAVOR 真味心意"],
+  ["large21","2026-11-18","GODDESS FALL 女神陨落"],
+  ["large21map","2026-12-02","COINS IN RUSH 金币追逐战"],
+  ["large21","2026-12-16","ICE DRAGON SAGA 冰龙传奇"],
+  ["large21","2026-12-30","ARK GUARDIAN 方舟守护者"],
+  ["small14","2027-01-06","Arcane Archive 秘密档案"],
+  ["small14","2027-01-13","SIN EDITOR 罪孽编者"],
+  ["large21map","2027-01-27","STAR ANIS 星之阿妮斯"],
+  ["large21","2027-02-10","待定"],
+  ["large21","2027-02-24","待定"]
+].forEach(([template, start_date, expected]) => {
+  eq(EV.activityName({template, start_date}), expected, "活动名称 " + template + "|" + start_date);
+});
+eq(EV.activityName({template:"small14", start_date:"2099-01-01"}), "", "未公布排期不猜名称");
+eq(EV.activityName(null), "", "空活动无名称");
+[
   "{ tpl: 'large28map', date: '2026-10-21' }",
   "{ tpl: 'small14', date: '2026-11-04' }",
   "{ tpl: 'large21', date: '2026-11-18' }",

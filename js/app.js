@@ -287,6 +287,17 @@
     state.form.activities = list;
   }
 
+  function updateActivityName(row) {
+    var sel = row.querySelector(".ev-template"), dt = row.querySelector(".ev-start");
+    var name = EV && EV.activityName ? EV.activityName({ template: sel ? sel.value : "", start_date: dt ? dt.value : "" }) : "";
+    var label = row.querySelector(".ev-name");
+    if (!label) { label = document.createElement("span"); label.className = "ev-name"; row.insertBefore(label, row.firstChild); }
+    var text = name ? name.replace(/([a-zA-Z0-9])\s+(?=[\u3400-\u9fff])/, "$1 · ") : "待公布活动";
+    if (label.textContent !== text) label.textContent = text;
+    label.classList.toggle("empty", !name);
+    label.title = text;
+  }
+
   function activityRowEl(a) {
     var row = document.createElement("div");
     row.className = "event-row";
@@ -328,6 +339,7 @@
     del.title = "移除该活动"; del.setAttribute("aria-label", "移除该活动");
     del.innerHTML = EV_DEL_SVG;   // 圆形 ghost 按钮 + 细线 ✕（此前是纯文本 ✕ + 内联样式、CSS 里零样式）
     row.appendChild(sel); row.appendChild(dt); row.appendChild(de); row.appendChild(st); row.appendChild(del);
+    updateActivityName(row);
     return row;
   }
 
@@ -1435,7 +1447,7 @@
     if (isNaN(da) || isNaN(db)) return null;
     return Math.round((da - db) / 86400000);
   }
-  /* 状态徽章：文案与颜色都在这里定，v16.js 的 paintEventNames 不再碰 .ev-status。
+  /* 状态徽章：文案与颜色都在这里定，活动名称渲染不改 .ev-status。
      颜色按「离结束还有多久」分档：> 7 天绿、1~7 天黄、最后一天红；
      未开始的按「离开始还有多久」：≤ 7 天写「即将上线」（蓝），更远写「未开始」（灰）。 */
   function refreshActivityStatus(sched) {
@@ -1958,6 +1970,7 @@
       if (e.target && e.target.classList &&
           (e.target.classList.contains("ev-template") || e.target.classList.contains("ev-start") ||
            e.target.classList.contains("ev-end"))) {
+        updateActivityName(e.target.closest(".event-row"));
         updateActivityTotals();
       }
     });

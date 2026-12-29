@@ -121,9 +121,9 @@ const BASE = { days: 21, credit: 3540500, battle: 13149806, dust: 240, challenge
 
 /* ---------- ④ 预置行不许回退 ---------- */
 const v16 = fs.readFileSync(path.join(__dirname, "js", "v16.js"), "utf8");
-ok(v16.indexOf("'large21map|2026-12-02'") >= 0, "v16.js EVENT_NAMES 有 large21map|2026-12-02");
+eq(EV.activityName({template:"large21map", start_date:"2026-12-02"}), "COINS IN RUSH 金币追逐战", "21 天地图活动名称");
 ok(v16.indexOf("{ tpl: 'large21map', date: '2026-12-02' }") >= 0, "v16.js SEED_EVENTS 2026-12-02 用 large21map");
-ok(v16.indexOf("'small14|2026-12-02'") < 0, "v16.js 不再把 2026-12-02 标成 small14");
+eq(EV.activityName({template:"small14", start_date:"2026-12-02"}), "", "12-02 小活动模板不能获得地图活动名称");
 ok(v16.indexOf("'large14map") < 0, "v16.js 不再有 large14map 的预置/活动名引用（注释里的历史说明不算）");
 
 console.log("=== test_event_large21map ===");

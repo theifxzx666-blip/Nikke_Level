@@ -81,3 +81,8 @@ body[data-page=modules] .bind-btn.primary { background:var(--lap-yellow);color:v
 
 body.m-body .m-top-btn-primary:active { background:#ffe780;border-color:var(--lap-ink); }
 body.m-body .app-nav-btn.active:active { background:var(--lap-blue-dark); }
+
+/* Activity labels share the same row lifecycle on desktop and mobile. */
+body.m-body .event-row .ev-name {
+  flex:1 0 100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-weight:700;color:var(--lap-ink);
+}

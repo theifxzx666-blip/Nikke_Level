@@ -2509,7 +2509,7 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
 </style><link rel="stylesheet" href="ocr/import.css?v=20261230e">
 <script defer src="ocr/import-ui.js?v=20261230g"></script>
 <script defer src="js/tap.js?v=136"></script>
-<link rel="stylesheet" href="css/laplace-theme.css?v=136">
+<link rel="stylesheet" href="css/laplace-theme.css?v=137">
 </head>
 <body data-page="planner">
 <nav class="app-nav" id="appNav" aria-label="功能切换"></nav><header id="hubTop"><a href="https://laplacehub.pages.dev/" aria-label="LaplaceHub 工具站"></a></header>
@@ -2939,6 +2939,23 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
    铁律：算法禁止"优化"，逐函数与 Python 同构；活动数值一律来自 data/event_templates.json（禁止手写）。 */
 (function (global) {
   "use strict";
+
+  var EVENT_NAMES = {
+    'large28map|2026-10-21': 'Lie cause Recoil',       /* 莉可丽丝联动 · 28 天带地图 */
+    'small14|2026-11-04': 'TRUE FLAVOR 真味心意',
+    'large21|2026-11-18': 'GODDESS FALL 女神陨落',
+    'large21map|2026-12-02': 'COINS IN RUSH 金币追逐战',   /* R112：21 天带地图大活动（官方 12-02 04:00 ~ 12-23 03:59） */
+    'large21|2026-12-16': 'ICE DRAGON SAGA 冰龙传奇',
+    'large21|2026-12-30': 'ARK GUARDIAN 方舟守护者',   /* 官方 12-30 04:00 ~ 01-20 03:59，21 天无地图 */
+    'small14|2027-01-06': 'Arcane Archive 秘密档案',
+    'small14|2027-01-13': 'SIN EDITOR 罪孽编者',
+    'large21map|2027-01-27': 'STAR ANIS 星之阿妮斯',   /* 春节版本，21 天带地图 */
+    'large21|2027-02-10': '待定',                       /* R120：21 天待定档，官宣后替换模板与名称 */
+    'large21|2027-02-24': '待定'                        /* R120：21 天待定档，官宣后替换模板与名称 */
+  };
+  function activityName(a) {
+    return a ? EVENT_NAMES[a.template + "|" + a.start_date] || "" : "";
+  }
 
   var C = global.NikkeCore;
   var RESOURCES = C.RESOURCES;              // ["credit", "battle_data", "core_dust"]
@@ -3446,6 +3463,7 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
     setTemplates: setTemplates,
     getTemplates: getTemplates,
     templateList: templateList,
+    activityName: activityName,
     /* 引擎移植（node 侧测试可直接调用） */
     instantiate: instantiate,
     instantiateWithEnd: instantiateWithEnd,
@@ -5086,6 +5104,17 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
     state.form.activities = list;
   }
 
+  function updateActivityName(row) {
+    var sel = row.querySelector(".ev-template"), dt = row.querySelector(".ev-start");
+    var name = EV && EV.activityName ? EV.activityName({ template: sel ? sel.value : "", start_date: dt ? dt.value : "" }) : "";
+    var label = row.querySelector(".ev-name");
+    if (!label) { label = document.createElement("span"); label.className = "ev-name"; row.insertBefore(label, row.firstChild); }
+    var text = name ? name.replace(/([a-zA-Z0-9])\s+(?=[\u3400-\u9fff])/, "$1 · ") : "待公布活动";
+    if (label.textContent !== text) label.textContent = text;
+    label.classList.toggle("empty", !name);
+    label.title = text;
+  }
+
   function activityRowEl(a) {
     var row = document.createElement("div");
     row.className = "event-row";
@@ -5127,6 +5156,7 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
     del.title = "移除该活动"; del.setAttribute("aria-label", "移除该活动");
     del.innerHTML = EV_DEL_SVG;   // 圆形 ghost 按钮 + 细线 ✕（此前是纯文本 ✕ + 内联样式、CSS 里零样式）
     row.appendChild(sel); row.appendChild(dt); row.appendChild(de); row.appendChild(st); row.appendChild(del);
+    updateActivityName(row);
     return row;
   }
 
@@ -6236,7 +6266,7 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
     if (isNaN(da) || isNaN(db)) return null;
     return Math.round((da - db) / 86400000);
   }
-  /* 状态徽章：文案与颜色都在这里定，v16.js 的 paintEventNames 不再碰 .ev-status。
+  /* 状态徽章：文案与颜色都在这里定，活动名称渲染不改 .ev-status。
      颜色按「离结束还有多久」分档：> 7 天绿、1~7 天黄、最后一天红；
      未开始的按「离开始还有多久」：≤ 7 天写「即将上线」（蓝），更远写「未开始」（灰）。 */
   function refreshActivityStatus(sched) {
@@ -6762,6 +6792,7 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
       if (e.target && e.target.classList &&
           (e.target.classList.contains("ev-template") || e.target.classList.contains("ev-start") ||
            e.target.classList.contains("ev-end"))) {
+        updateActivityName(e.target.closest(".event-row"));
         updateActivityTotals();
       }
     });
@@ -7269,25 +7300,12 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
      2026-12-02 R112：活动期由 14 天改 21 天，模板键 large14map → large21map。
      官方公告 2026-12-02 04:00 ~ 12-23 03:59（14 日只是活动内的签到子活动），
      拆包也印证：挑战 7 关按 0/3/6/9/12/15/18 开放，最后一档第 19 天开、留 3 天打完。 */
-  /* 国服（胜利女神：新的希望）官方活动名，按「模板id|起始日期」索引。
+  /* 国服（胜利女神：新的希望）预置排期；活动名对照见 events.js。
      来源：国服制作组笔记 + 各期更新公告 + 拆包锚点。
      R119（2026-12-25）：四期活动的官方拆包数值见 data/event_templates.json 通用版本档；STAR ANIS 为春节版本，21 天带地图。
      R120（2026-12-25）：按用户最终确认改 01-06 / 01-13 两期小活动档，并补 02-10 / 02-24 两档 21 天待定。
      R121（2026-12-25）：模板按「持续时长 + 有无地图 + 数值版本」通用分类，不按活动名建档。
      R123（2026-12-25）：简化回 5 档通用模板，只按「持续时长 + 有无地图」分类，不设活动名/数值版本档。 */
-  var EVENT_NAMES = {
-    'large28map|2026-10-21': 'Lie cause Recoil',       /* 莉可丽丝联动 · 28 天带地图 */
-    'small14|2026-11-04': 'TRUE FLAVOR 真味心意',
-    'large21|2026-11-18': 'GODDESS FALL 女神陨落',
-    'large21map|2026-12-02': 'COINS IN RUSH 金币追逐战',   /* R112：21 天带地图大活动（官方 12-02 04:00 ~ 12-23 03:59） */
-    'large21|2026-12-16': 'ICE DRAGON SAGA 冰龙传奇',
-    'large21|2026-12-30': 'ARK GUARDIAN 方舟守护者',   /* 官方 12-30 04:00 ~ 01-20 03:59，21 天无地图 */
-    'small14|2027-01-06': 'Arcane Archive 秘密档案',
-    'small14|2027-01-13': 'SIN EDITOR 罪孽编者',
-    'large21map|2027-01-27': 'STAR ANIS 星之阿妮斯',   /* 春节版本，21 天带地图 */
-    'large21|2027-02-10': '待定',                       /* R120：21 天待定档，官宣后替换模板与名称 */
-    'large21|2027-02-24': '待定'                        /* R120：21 天待定档，官宣后替换模板与名称 */
-  };
   var SEED_EVENTS = [
     { tpl: 'large28map', date: '2026-10-21' },   /* 联动大型活动，28 天带地图 */
     { tpl: 'small14', date: '2026-11-04' },
@@ -7325,19 +7343,13 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
         dt.dispatchEvent(new Event('change', { bubbles: true }));
       }
     });
-    paintEventNames();
 
-    var box = byId('eventRows');
-    if (box && !box._nameWatch) {
-      box._nameWatch = 1;
-      new MutationObserver(paintEventNames).observe(box, { childList: true, subtree: true, characterData: true });
-    }
   }
 
   function seedEvents() {
     if (!byId('btnAddEvent')) return;
     /* 用户已经存过活动（localStorage 里 loadForm 出来的）就不动，绝不覆盖 */
-    if (document.querySelectorAll('#eventRows .event-row').length) { paintEventNames(); return; }
+    if (document.querySelectorAll('#eventRows .event-row').length) { return; }
 
     /* boot 可能早于 app.js 的 bindEvents()：点一次没反应就等下一轮 */
     (function tick() {
@@ -7346,20 +7358,6 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
       if (document.querySelectorAll('#eventRows .event-row').length) { fillSeedRows(); return; }
       if (_seedTries++ < 40) setTimeout(tick, 150);
     })();
-  }
-
-  function paintEventNames() {
-    Array.prototype.forEach.call(document.querySelectorAll('#eventRows .event-row'), function (row) {
-      /* 状态徽章的上色由 app.js 的 refreshActivityStatus 负责（连文本带 class 一起写）；
-         这里只补活动名，不要再去 toggle .on/.off —— 会把黄/红判据覆盖成绿。 */
-      if (row.querySelector('.ev-name')) return;
-      var sel = row.querySelector('.ev-template');
-      var dt = row.querySelector('.ev-start');
-      var key = (sel ? sel.value : '') + '|' + (dt ? dt.value : '');
-      var nm = (EVENT_NAMES[key] || '').replace(/([a-zA-Z0-9])\s+(?=[\u3400-\u9fff])/, '$1 · ');
-      /* 没名字也插占位：既保证下拉不会顶到最左，也避免左侧留一大段空白 */
-      row.insertBefore(el('span', 'ev-name' + (nm ? '' : ' empty'), nm || '待公布活动'), row.firstChild);
-    });
   }
 
   /* 已结束活动 → 历史留档（2026-11-19）
@@ -8256,11 +8254,11 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
   function buildNav() {
     var form = byId('formSection');
     var nav = el('div', 'v3-nav');
-    /* 一行搞定：左端返回类，右端「下一步 + 开始计算 + 同步」 */
+    /* 占位放在按钮组之前，让返回与计算始终并排。 */
     nav.innerHTML =
+      '<span class="spacer"></span>' +
       '<button type="button" class="v3-btn" id="v3Prev" hidden>上一步</button>' +
       '<button type="button" class="v3-btn" id="v3Recalc" hidden>重新填写</button>' +
-      '<span class="spacer"></span>' +
       '<button type="button" class="v3-btn" id="v3Next">下一步</button>';
 
     var calcBtn = byId('btnCalc');
