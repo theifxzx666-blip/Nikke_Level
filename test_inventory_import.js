@@ -56,3 +56,20 @@ assert.equal(M.observations([{...held[0],value:'1.2M'},{...held[0],value:''}]).g
 assert.equal(M.observations([{...results[0],value:'550'},{...results[0],value:'551'}]).get('current').conflict,true);
 assert.equal(M.observations([{label:'',hours:null,value:''}]).size,0);
 console.log('batch observations: equivalent values, conflicting values, unknown fields and duplicate-write protection passed');
+const special=Object.keys(M.specials).map((special,i)=>({special,value:String(i),selected:true,id:'s'+i}));
+assert.deepEqual(M.selection(special).map(c=>[c.key,c.value]),[['ark','0'],['growth','1'],['challenger','2']]);
+for(const special of ['pending','constructor','host'])assert.throws(()=>M.selection([{special,value:'1',selected:true}]),/确认具体箱型/);
+assert.throws(()=>M.selection([{label:'成长套组',hours:null,value:'386',selected:true}]),/选择实际小时档/);
+assert.throws(()=>M.selection([special[0],special[0]]),/多格/);
+assert.throws(()=>M.selection([{...special[0],value:''}]),/非负整数/);
+assert.equal(M.target({special:'pending',label:'信用点盒',hours:1}),null);
+assert.equal(M.observations([{...special[0],value:'120'},{...special[0],value:'121'}]).get('ark').conflict,true);
+for(const file of ['index.html','mobile.html'])for(const {special:k} of special)assert.equal(fs.readFileSync(file,'utf8').split('id="f_'+k+'"').length,2);
+// Confusable lookalikes must fail the family score gap, even with a high score.
+const vm=require('vm'),context={self:{}};vm.runInNewContext(fs.readFileSync('ocr/icons.js','utf8'),context);
+const classify=context.self.NikkeNativeIcons.special;
+assert.equal(classify([{label:'supply',score:.824},{label:'suite',score:.657}],{red:0,blue:0,yellow:0}),'supply');
+assert.equal(classify([{label:'supply',score:.8},{label:'suite',score:.78}],{red:0,blue:0,yellow:440}),null);
+assert.equal(classify([{label:'suite',score:.88},{label:'supply',score:.72}],{red:170,blue:2,yellow:4}),'suite');
+assert.equal(classify([{label:'suite',score:.88},{label:'supply',score:.72}],{red:4,blue:2,yellow:170}),null);
+console.log('special boxes: field whitelist, ambiguity, missing hours, zero, duplicate observations and lookalike rejection passed');

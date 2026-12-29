@@ -24,5 +24,13 @@
     c.width=1;c.height=1;
     return Object.entries(best).map(([label,score])=>({label,score:Math.round(score*1000)/1000})).sort((a,b)=>b.score-a.score);
   }
-  root.NikkeNativeIcons={decode,scores};
+  function special(ranked,colors){
+    const a=ranked[0],gap=a?a.score-(ranked[1]?.score??0):0;
+    if(!a)return null;
+    if(a.label==='supply'&&a.score>=.80&&gap>=.10)return 'supply';
+    if(a.label==='monthly'&&a.score>=.82&&gap>=.15&&colors.yellow>colors.red*2)return 'monthly';
+    if(a.label==='suite'&&a.score>=.82&&gap>=.10&&colors.red>Math.max(colors.blue,colors.yellow)*2)return 'suite';
+    return null;
+  }
+  root.NikkeNativeIcons={decode,scores,special};
 })(self);

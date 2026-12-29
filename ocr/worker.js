@@ -1,6 +1,6 @@
 'use strict';
 /* One worker per batch, sequential images; terminate cancels the whole batch. */
-importScripts('resources.js?v=20261229e','glyphs.js?v=20261229e', 'model.js?v=20261229g', 'layout.js?v=20261229e', 'icons.js?v=20261229e');
+importScripts('resources.js?v=20261229e','glyphs.js?v=20261229e', 'model.js?v=20261230a', 'layout.js?v=20261229e', 'icons.js?v=20261230a');
 function canvas(w, h) { return new OffscreenCanvas(Math.max(1,Math.round(w)), Math.max(1,Math.round(h))); }
 function crop(src, b, roi, scale, smooth) {
   const x=b.x+b.w*roi[0], y=b.y+b.h*roi[1], w=b.w*roi[2], h=b.h*roi[3];
@@ -33,14 +33,22 @@ self.onmessage = async function (event) {
     if(boxes.length<16)res.loose().forEach(locate);
     if(boxes.length>300)throw Error('本图物品格过多，请裁出需要导入的区域后重试');
     const glyph=inventoryGlyphs(await (await fetch(new URL('glyphs.json?v=20261229e',self.location.href))).json());
+    const specialResponse=await fetch(new URL('special-templates.json?v=20261230a',self.location.href));
+    if(!specialResponse.ok)throw Error('特殊箱图标模板加载失败');
+    const specialTemplates=NikkeNativeIcons.decode(await specialResponse.json());
     send('progress',{message:'正在定位小时箱和数量标记…'});
     const marks=boxes.map(b=>{
       const badge=glyph.badge(bitmap,b);
-      if(badge.score<=.52)return {};
+      const p=glyph.prefix(b.w<65),last=glyph.lastDigit(p),strokes=glyph.strokes(p);
+      const colors=NikkeLayout.contentColors(pixels,[b.x,b.y,b.w,b.h]);
+      const specialScores=NikkeNativeIcons.scores(bitmap,b,specialTemplates);
+      const family=NikkeNativeIcons.special(specialScores,colors);
+      const evidence={p,last,strokes,family,specialScores};
+      if(badge.score<=.52)return family?evidence:{};
       const hour=glyph.hour();
-      if(hour.score<.72 || (badge.score<=.66 && (hour.score<.86 || hour.gap<.06)))return {};
-      const p=glyph.prefix(b.w<65);
-      return {badge,hour,p,last:glyph.lastDigit(p),strokes:glyph.strokes(p)};
+      if(hour.score<.72 || (badge.score<=.66 && (hour.score<.86 || hour.gap<.06)))return family?evidence:{};
+      // A valid hour badge remains the ordinary-box path, except the suite family.
+      return {...evidence,family:family==='suite'?family:null,badge,hour};
     });
     const scanProfile=(!held.length&&!marks.some(m=>m.p))||(held.length===3&&boxes.length<16);
     {
@@ -126,10 +134,11 @@ self.onmessage = async function (event) {
         candidates.push({id:'cell-'+done++,row:b.row,col:b.col,rect:[b.x,b.y,b.w,b.h],label:'',hours:null,value:'',selected:false,raw:[],issues:['未匹配小时标签，请手动核对'],likely:false});
         continue;
       }
-      let h=mark.hour.h;
-      const raw=[h+'小时（字形匹配）'];
+      let h=mark.hour?.h??null;
+      const special=mark.family==='monthly'?'growth':mark.family==='supply'?'pending':null;
+      const raw=[h?h+'小时（字形匹配）':'特殊箱图标匹配'];
       let hourCheck;
-      if(mark.hour.gap<.015 && b.w>=70){
+      if(mark.hour?.gap<.015 && b.w>=70){
         const check=await read(crop(bitmap,b,[0,0,.88,.34],4,false));
         hourCheck=check.text;
         h=NikkeImportModel.hour(check.text)??h;
@@ -189,12 +198,16 @@ self.onmessage = async function (event) {
       const iconScores=NikkeNativeIcons.scores(bitmap,b,templates);
       const icon=iconScores[0], iconCertain=icon&&icon.score>.68&&icon.score-iconScores[1].score>.06;
       if(iconCertain&&!label)label=icon.label;
+      if(mark.family==='suite')label='成长套组';
+      if(special)label=NikkeImportModel.specials[special]||'同图标补给箱待确认';
       const singleRead=counts.every(n=>n===null)&&/^\d$/.test(raw[2]);
       if(singleRead)counts.push(Number(raw[2]));
       const votes=[...new Set(counts.filter(n=>n!==null))];
       const anchored=/^[xX×]/.test(raw[2])&&!thin?counts[1]:null;
       let value=String(anchored??votes[0]??'');
       const issues=[];
+      if(special==='pending')issues.push('方舟各型号、挑战者和部分主机箱共用图标：请在游戏中确认名称，再选具体箱型；其他道具请勿勾选');
+      if(mark.family==='suite'&&!h)issues.push('成长套组未显示时长，请在游戏中确认后选择小时档；不同格子不自动相加');
       if(padded)issues.push('已扩大右边界补读，请核对末位');
       let cyan=0;
       if(b.w<65&&h===8){
@@ -210,7 +223,7 @@ self.onmessage = async function (event) {
         issues.push('低清小时标记有分歧，请对照原图确认 4 或 8 小时');
       }
       if(hourCheck)raw.push(hourCheck);
-      if(dominant)issues.push('按箱内颜色分类，请核对箱型');
+      if(dominant&&!mark.family)issues.push('按箱内颜色分类，请核对箱型');
       const {one,seven}=mark.last;
       if(one>.70&&one>seven+.09&&(/7$/.test(value)||(!value&&p.x>=89))){
         if(value.length===1&&p.x>=97||!value&&p.x>=89||value.length>1&&(raw.includes(value.slice(0,-1)+'1')||(b.w<60&&one>.75&&one-seven>.15))){
@@ -222,15 +235,18 @@ self.onmessage = async function (event) {
         value+='1';
         issues.push('两次读数末位不同，请确认末尾的 1');
       }
+      if(mark.family&&p.score<.72){
+        value='';issues.push('数量标记不完整或被裁切，请查看原图手动填写完整数量');
+      }
       if(singleRead)issues.push('仅一次读到单个数字，请核对数量和前缀');
       if(!label)issues.push('箱型待确认');
-      if(mark.hour.gap<.025)issues.push('小时字形相近，请核对');
+      if(mark.hour?.gap<.025)issues.push('小时字形相近，请核对');
       if(p.score<.55)issues.push('数量前缀不清，请核对首末位');
-      if(iconCertain&&label!==icon.label)issues.push('图标与颜色分类不一致，请核对箱型');
+      if(!mark.family&&iconCertain&&label!==icon.label)issues.push('图标与颜色分类不一致，请核对箱型');
       if(!votes.length)issues.push('数量未读出');
       if(votes.length>1)issues.push('数量读法不一致：'+votes.join(' / '));
       if(raw.some(t=>/\d\s*[/]\s*\d/.test(t)))issues.push('疑似容量标记，请勿作为库存导入');
-      candidates.push({id:'cell-'+done,row:b.row,col:b.col,rect:[b.x,b.y,b.w,b.h],label,hours:h,value,selected:false,raw,issues,likely:true,evidence:{mark,color,colors,counts,iconScores,ruleVersion:'20261229e'}});
+      candidates.push({id:'cell-'+done,row:b.row,col:b.col,rect:[b.x,b.y,b.w,b.h],label,special,hours:h,value,selected:false,raw,issues,likely:true,evidence:{mark,color,colors,counts,iconScores,ruleVersion:'20261230a'}});
       done++;send('progress',{message:'已识别 '+done+' / '+boxes.length+' 格',done,total:boxes.length});
     }
     send('result',{candidates,size:[bitmap.width,bitmap.height],grid:{locator:grid.locator,cells:boxes.length},message:candidates.some(c=>c.likely)?'识别完成，请逐项核对后勾选，未勾选字段保持原值':'识别完成，未找到持有量或中文小时标签。可显示全部格子手动补录'});

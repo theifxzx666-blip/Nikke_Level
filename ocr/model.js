@@ -26,6 +26,7 @@
     return label + ':' + Number(h);
   }
   const resources={bare_credit:'信用点',bare_battle:'战斗数据辑',bare_dust:'芯尘（红球）'};
+  const specials={ark:'方舟官方补给物资Ⅰ',growth:'30天成长补给箱',challenger:'挑战者成长宝箱'};
   function amount(text){
     const s=normalize(text).toUpperCase();
     const match=/^(\d+|\d{1,3}(?:,\d{3})+)(\.\d+)?([KMB万亿]?)$/.exec(s);
@@ -66,6 +67,7 @@
   function target(c) {
     if(c.progress)return Object.hasOwn(progress,c.progress)?c.progress:null;
     if(c.resource)return Object.hasOwn(resources,c.resource)?c.resource:null;
+    if(c.special)return Object.hasOwn(specials,c.special)?c.special:null;
     return labels.includes(c.label)&&hours.includes(Number(c.hours))?key(c.label,c.hours):null;
   }
   function observations(candidates) {
@@ -103,17 +105,19 @@
         changes.push({key:c.resource,label:resources[c.resource],value,candidateId:c.id});
         continue;
       }
-      const field = key(c.label, c.hours);
+      if(c.special&&!Object.hasOwn(specials,c.special))throw Error('同图标补给箱需先确认具体箱型；主机箱等其他道具请勿勾选');
+      if(!c.special&&c.label==='成长套组'&&!hours.includes(Number(c.hours)))throw Error('成长套组未显示时长，请选择实际小时档后再填入');
+      const field = c.special || key(c.label, c.hours);
       const value = count(c.value);
       if (value === null) throw Error('请填写完整的非负整数数量（R' + c.row + 'C' + c.col + '）');
-      if (seen.has(field)) throw Error('同一箱型和小时档选中了多格，请先核对并只保留一格：' + field);
+      if (seen.has(field)) throw Error('同一库存字段选中了多格，请先核对并只保留一格：' + field);
       seen.add(field);
-      changes.push({key:field, label:c.label, hours:Number(c.hours), value:String(value), candidateId:c.id});
+      changes.push({key:field, label:c.special?specials[c.special]:c.label, ...(c.special?{special:true}:{hours:Number(c.hours)}), value:String(value), candidateId:c.id});
     }
     return changes;
   }
   function compare(changes, before, current) {
     return changes.filter(c => !Object.prototype.hasOwnProperty.call(current,c.key) || before[c.key] !== current[c.key]).map(c => c.key);
   }
-  return {profile,progress,resources,amount,labels, hours, colorLabels, normalize, count, hour, key, target, observations, selection, compare};
+  return {profile,progress,resources,specials,amount,labels, hours, colorLabels, normalize, count, hour, key, target, observations, selection, compare};
 });

@@ -1,5 +1,5 @@
 {
-  "version": "20261229g",
+  "version": "20261230a",
   "runtime": "onnxruntime-web 1.31.1",
   "dictionaryEntries": 18708,
   "modelSource": "RapidOCR 3.10.0 default_models.yaml SHA256 verified",
@@ -22,8 +22,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 5295,
-      "sha256": "5f8accc0f78995fbd0cac884870a192e646e6417f3b0fb8f26a30a5e1425816d"
+      "bytes": 6272,
+      "sha256": "8bc0b2f02fda47668ea9a3dffbf7193dc22961316cdf8c4fc159ce0140208c2a"
     },
     {
       "path": "engine.js",
@@ -67,13 +67,13 @@
     },
     {
       "path": "icons.js",
-      "bytes": 1440,
-      "sha256": "852dc2c4aeb2c6931c07aa9fc2c0204168ff1be445763aae3db7c0b24c27db77"
+      "bytes": 1867,
+      "sha256": "753039b3bc961e4e277e69eda11e31901a3624eda6695dd79739d238acaf52df"
     },
     {
       "path": "import-ui.js",
-      "bytes": 23721,
-      "sha256": "bfac06a437bc924d61100c2fffc3e41b741e590d9bc6ea8716abf8d9663af13d"
+      "bytes": 24811,
+      "sha256": "2c8fbd55b2d32aadc184f17c1d745cd668447ed0fa7cbbbbcce4f36ae4c5fd8e"
     },
     {
       "path": "import.css",
@@ -87,8 +87,8 @@
     },
     {
       "path": "model.js",
-      "bytes": 6352,
-      "sha256": "483ded291a1289f3798f228574c668095c6c84a550e3a75197bac9e9fc3d0581"
+      "bytes": 6939,
+      "sha256": "3383a696d835fee1a52324be309eeaa71d779aa588dbe5efd7308063ec100dc5"
     },
     {
       "path": "models/PP-OCRv6_det_tiny.onnx",
@@ -109,6 +109,11 @@
       "path": "resources.js",
       "bytes": 1949,
       "sha256": "ba59aa1410fdf586beee8f7aed8e26b456624a594f4225bd52f662e0e0e59062"
+    },
+    {
+      "path": "special-templates.json",
+      "bytes": 33902,
+      "sha256": "bcad6fcb845af0871effb8cce93a2095b732bb071b13b785baa774db0bb5e0b4"
     },
     {
       "path": "vendor/dict_small.js",
@@ -132,8 +137,8 @@
     },
     {
       "path": "worker.js",
-      "bytes": 13602,
-      "sha256": "dbcafc80d33bd4e25a03a4ed59d44808fb7847626d1ff8c9b04e1768af2c7598"
+      "bytes": 15096,
+      "sha256": "08b3a7f1ef51f25c047ed7684b989eb0bb51fcdc4e3c506ea4fbaa36c2687653"
     }
   ],
   "sources": {
@@ -153,7 +158,8 @@
     ],
     "verification": "Model hashes match installed RapidOCR 3.10.0 default_models.yaml; not a license clearance",
     "glyphs": "Chinese hour labels, multiplication mark and narrow strokes from supplied screenshot crops, normalized to 128px cells. See 识图优化记录_20261229.md",
-    "resourceIcons": "User material screenshot set index 19, normalized to 32px, upper region grayscale templates"
+    "resourceIcons": "User material screenshot set index 19, normalized to 32px, upper region grayscale templates",
+    "specialIcons": "母体A官方Icon与本工位既有用户截图裁片，来源摘要/坐标见special-templates.json；同图标箱仅确定家族，型号需人工确认"
   },
-  "totalBytes": 54702770
+  "totalBytes": 54741247
 }
