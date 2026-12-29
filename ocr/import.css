@@ -130,3 +130,52 @@ body.m-body #formSection .ocr-entry button{background:#ffda43;color:#102e58}
  #ocrDialog .ocr-summary button{grid-area:1/2/3/3}
  #ocrDialog .ocr-figure b{font-size:15px}
 }
+
+/* Review cards */
+#ocrDialog[data-step="2"]{width:min(960px,96vw);background:#f4f7fc;color:#172e50}
+#ocrDialog[data-step="2"] header{min-height:62px}
+#ocrDialog[data-step="2"] header img{height:60px}
+#ocrDialog[data-step="2"] .ocr-steps{padding:10px 0;margin-bottom:8px}
+#ocrDialog[data-step="2"] .ocr-status:not(.ocr-error){padding:4px 0;background:none;color:#506683}
+#ocrDialog .ocr-bar{justify-content:flex-start;margin:12px 0}
+#ocrDialog .ocr-bar button{font-weight:600;border-color:#c5d4eb}
+#ocrDialog .ocr-bar button:last-child{margin-left:auto}
+#ocrDialog .ocr-count{font-weight:700;font-size:15px}
+#ocrDialog .ocr-options{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;font-size:13px;color:#35557d}
+#ocrDialog .ocr-options details{margin:0}
+#ocrDialog .ocr-options details[open]{flex-basis:100%}
+#ocrDialog[data-step="3"] .ocr-options,#ocrDialog[data-step="1"] .ocr-files:has(section:empty){display:none}
+#ocrDialog .ocr-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch;margin-top:6px}
+#ocrDialog .ocr-row{background:white;border:1px solid #dce5f1;border-radius:14px;grid-template-columns:24px 76px minmax(0,1fr);padding:14px 12px;gap:10px;box-shadow:0 2px 5px #18385806}
+#ocrDialog .ocr-row:has(input:checked){background:#eef5ff;border-color:#619bfa}
+#ocrDialog .ocr-row .ocr-check{justify-content:center}
+#ocrDialog .ocr-figure{gap:5px}
+#ocrDialog .ocr-figure b{font-variant-numeric:tabular-nums}
+#ocrDialog .ocr-summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 9px}
+#ocrDialog .ocr-summary strong{flex:1 0 calc(100% - 52px);font-size:15px}
+#ocrDialog .ocr-summary button{min-height:34px;padding:3px 5px;font-size:13px;font-weight:600}
+#ocrDialog .ocr-summary small{font-size:12px;line-height:1.5}
+#ocrDialog .ocr-summary .ocr-provenance{border-left:1px solid #cad6e7;padding-left:9px}
+#ocrDialog .ocr-summary .ocr-confidence{border-radius:6px;background:#e1f5ee;padding:2px 7px}
+#ocrDialog .ocr-summary .ocr-confidence.ocr-warning{background:#fff2d9;color:#915300}
+#ocrDialog .ocr-summary .ocr-duplicate,#ocrDialog .ocr-summary .ocr-order{order:2;width:100%;text-wrap:pretty;background:none;color:#80501c;padding:0}
+#ocrDialog .ocr-summary .ocr-duplicate{color:#586e88}
+#ocrDialog .ocr-summary .ocr-order button{margin-top:5px;background:#edf4ff;padding:5px 9px}
+#ocrDialog .ocr-values{margin-top:10px;display:flex;flex-wrap:wrap}
+#ocrDialog .ocr-values select:first-child{flex:1 0 100%}
+#ocrDialog .ocr-values :is(select,input){flex:1 1 40%;font-size:14px}
+#ocrDialog .ocr-reason{font-size:12px;color:#596d88}
+#ocrDialog .ocr-row.editing{grid-column:1/-1}
+#ocrDialog[data-step="2"] footer{background:#f4f7fc}
+@media(max-width:800px){
+ #ocrDialog .ocr-list{grid-template-columns:minmax(0,1fr)}
+ #ocrDialog[data-step="2"]{width:100%}
+ #ocrDialog .ocr-row{padding:10px 8px;gap:6px;grid-template-columns:22px 72px minmax(0,1fr)}
+ #ocrDialog .ocr-bar{gap:5px}
+ #ocrDialog .ocr-bar button{font-size:13px;padding:6px 9px}
+ #ocrDialog .ocr-options{gap:3px 10px}
+ #ocrDialog .ocr-list{gap:8px}
+ #ocrDialog .ocr-bar{margin:7px 0}
+ #ocrDialog .ocr-summary .ocr-order button{min-height:40px}
+ #ocrDialog .ocr-summary strong{font-size:14px}
+}

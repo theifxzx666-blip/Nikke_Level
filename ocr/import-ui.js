@@ -8,7 +8,7 @@
     const img=make('img',null,'ocr-hero');img.alt='';img.src=new URL('hero-'+i+'.png',base);return img;
   }
   function step(n){
-    dialog.dataset.step=n;dialog.scrollTop=0;
+    dialog.dataset.step=n;dialog.querySelector('.ocr-files').open=n===1;dialog.scrollTop=0;
     dialog.querySelector('h2').textContent=['截图导入','核对识别结果','确认填入'][n-1];
     dialog.querySelector('header img').src=new URL('hero-'+[0,2,13][n-1]+'.png',base);
     dialog.querySelectorAll('.ocr-steps span').forEach((el,i)=>el.classList.toggle('active',i===n-1));
@@ -67,7 +67,9 @@
   function updateCount() {
     const selected=candidates.filter(c=>c.selected).length;
     const groups=[...NikkeImportModel.observations(candidates).values()];
-    count.textContent='已找到 '+candidates.filter(c=>c.progress).length+' 项进度 · '+candidates.filter(c=>c.resource).length+' 项持有量 · '+candidates.filter(c=>c.likely&&!c.resource&&!c.progress&&!c.special).length+' 个小时箱 · '+candidates.filter(c=>c.special).length+' 个自选箱候选 · 已勾选 '+selected+' 项'+(groups.some(g=>g.items.length>1)?'。重复字段只选一项，不累加；其中 '+groups.filter(g=>g.conflict).length+' 个字段读数不同。':'');
+    const conflicts=groups.filter(g=>g.conflict).length;
+    count.textContent='已选 '+selected+' 项 / 共 '+candidates.filter(c=>filter.checked||c.likely||c.selected).length+' 条'+(conflicts?' · '+conflicts+' 个字段冲突':'');
+    previewButton.textContent=selected?'预览所选变化（'+selected+'）':'预览所选变化';
     previewButton.disabled=selected===0;
     selectAllButton.disabled=NikkeImportModel.bulk(candidates).length===0;
     clearButton.disabled=selected===0;
@@ -85,10 +87,12 @@
       const row=list.querySelector('[data-candidate="'+c.id+'"]');if(!row)continue;
       const group=groups.get(NikkeImportModel.target(c)),note=row.querySelector('.ocr-duplicate');
       note.hidden=!group||group.items.length<2;
-      note.textContent=group?.conflict?'多图读数不同，请对照来源选择一项':'重复字段，只采用勾选的一项，不累加';
+      note.textContent=group?.conflict?'读数不同 · 请选择一个来源':'重复字段 · 不累加';
       row.querySelector('input[type=checkbox]').checked=c.selected;
       const quality=NikkeImportModel.confidence(c),badge=row.querySelector('.ocr-confidence');
-      badge.textContent=(quality.level==='high'?'可信结果':'待复核')+' · '+quality.reason;
+      badge.textContent=quality.level==='high'?'可信结果':'待复核';
+      badge.title=quality.reason;
+      row.querySelector('.ocr-reason').textContent=quality.reason;
       badge.classList.toggle('ocr-warning',quality.level!=='high');
     }
     updateCount();
@@ -130,7 +134,6 @@
       qty.addEventListener('input',()=>{c.edited=true;c.value=qty.value;invalidate();refreshDuplicates();});
       const inputs=make('div',null,'ocr-values');inputs.append(label,hour,qty);
       boxType();
-      if(c.special==='pending'||c.label==='成长套组'&&!c.hours)row.classList.add('editing');
       if(c.progress){
         label.remove();hour.remove();inputs.style.gridTemplateColumns='1fr';
         qty.setAttribute('aria-label',c.label);qty.inputMode=c.progress==='current'?'numeric':'text';
@@ -145,25 +148,25 @@
         qty.inputMode='text';qty.placeholder='例如 1.2M 或 3500';
       }
       controls.append(checkLabel,inputs,make('p',c.issues.length?c.issues.join('；'):'请对照裁片确认箱型、时长和数量','ocr-note'));
-      const details=make('details');details.append(make('summary','识别原文'),make('p',c.raw.filter(Boolean).join(' / ')||'未读出文字'));controls.append(details);
+      const details=make('details');details.append(make('summary','识别原文'),make('p',c.raw.filter(Boolean).join(' / ')||'未读出文字'));controls.append(make('p','','ocr-reason'),details);
       const summary=make('div',null,'ocr-summary');
       const name=make('strong'),amount=make('b'),previous=make('small');
       function refresh(){
         const key=NikkeImportModel.target(c);
-        name.textContent=(c.label||'待核对')+(c.hours?' · '+c.hours+'小时':'');
+        name.textContent=(c.special==='pending'?'自选补给箱':c.label||'待核对')+(c.hours?' · '+c.hours+'小时':'');
         previous.textContent='原值 '+(prior[key]||'—');
         amount.textContent=c.value||'待补充';
       }
       const edit=button('修改',()=>{
         const editing=row.classList.toggle('editing');edit.textContent=editing?'收起':'修改';
-        if(editing)qty.focus();refresh();
+        if(editing)(c.special==='pending'?label:c.label==='成长套组'&&!c.hours?hour:qty).focus();refresh();
       });
       if(row.classList.contains('editing'))edit.textContent='收起';
-      summary.append(name,previous,edit);
+      summary.append(name,edit,previous);
       const figure=make('div',null,'ocr-figure');
       figure.append(focus,amount);
       if(c.hint){
-        const hint=make('small',c.hint,'ocr-order ocr-warning');
+        const hint=make('small',c.suggestion==='challenger'?'紫底 · 请先排除主机箱':c.suggestion==='ark'?'蓝底 · 位于自选箱末尾':c.hint,'ocr-order ocr-warning');
         summary.append(hint);
         if(c.suggestion||c.suggestHour){
           const adopt=button(c.suggestion?'确认是'+NikkeImportModel.specials[c.suggestion]:'确认 '+c.suggestHour+' 小时',()=>{
@@ -175,10 +178,10 @@
         }
         for(const field of [label,hour])field.addEventListener('change',()=>{hint.hidden=true;c.hint='';});
       }
-      summary.append(make('small','来源：'+img.name,'ocr-provenance'),make('small','','ocr-confidence'),make('small','','ocr-duplicate ocr-warning'));
-      if(c.issues.some(t=>/分歧|不同|不一致|不清|疑似|不完整|相近/.test(t))){
-        summary.append(make('small','读数需复核，请点修改查看','ocr-warning'));
-      }controls.prepend(summary);
+      const origin=make('small','图 '+(images.indexOf(img)+1),'ocr-provenance');origin.title=img.name;
+      details.append(make('p','来源：'+img.name));
+      summary.append(origin,make('small','','ocr-confidence'),make('small','','ocr-duplicate ocr-warning'));
+      controls.prepend(summary);
       inputs.addEventListener('input',refresh);inputs.addEventListener('change',refresh);refresh();
       checkLabel.replaceChildren(check);row.append(checkLabel,figure,controls);list.append(row);
     }
@@ -225,7 +228,7 @@
         const fingerprint=globalThis.crypto?.subtle?[...new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()))].map(n=>n.toString(16).padStart(2,'0')).join(''):null;
         if(token!==job)return;
         const cached=fingerprint&&recognized.get(fingerprint);
-        if(!worker&&!cached)worker=new Worker(new URL('worker.js?v=20261230c',base));
+        if(!worker&&!cached)worker=new Worker(new URL('worker.js?v=20261230d',base));
         const result=cached||await new Promise(resolve=>{
           pending=resolve;
           worker.onmessage=event=>{
@@ -251,7 +254,7 @@
     if(token!==job)return;
     const failed=images.filter(i=>i.state.startsWith('失败')).length;
     stop(true);focusSource(images.find(i=>i.canvas)?.id);
-    showResults('识别完成：'+(files.length-failed)+' / '+files.length+' 张成功'+(failed?'，'+failed+' 张失败，请查看各图提示，可重新选图重试':'')+'。请逐项核对后勾选；同一字段只采用一项，不累加。',failed>0);
+    showResults('识别完成：'+(files.length-failed)+' / '+files.length+' 张成功'+(failed?'，'+failed+' 张失败，请查看各图提示，可重新选图重试':'')+' · 请核对数量后勾选',failed>0);
   }
   function showPreview() {
     try {
@@ -293,7 +296,7 @@
   let rulesPromise;
   function rules() {
     if(window.NikkeImportModel)return Promise.resolve();
-    if(!rulesPromise)rulesPromise=new Promise((resolve,reject)=>{const s=make('script');s.src=new URL('model.js?v=20261230c',base);s.onload=resolve;s.onerror=()=>{rulesPromise=null;s.remove();reject(Error('识图组件加载失败，请重试'));};document.head.append(s);});
+    if(!rulesPromise)rulesPromise=new Promise((resolve,reject)=>{const s=make('script');s.src=new URL('model.js?v=20261230d',base);s.onload=resolve;s.onerror=()=>{rulesPromise=null;s.remove();reject(Error('识图组件加载失败，请重试'));};document.head.append(s);});
     return rulesPromise;
   }
   async function open() {
@@ -323,10 +326,10 @@
     tools.append(choose,fileLabel,fileInput,cancel);
     status=make('p','等待选择截图','ocr-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
     count=make('p','');filter=make('input');filter.type='checkbox';filter.addEventListener('change',render);
-    const filterLabel=make('label',null,'ocr-check');filterLabel.append(filter,document.createTextNode('显示全部格子（可手动补充未识别项）'));
+    const filterLabel=make('label',null,'ocr-check');filterLabel.append(filter,document.createTextNode('显示全部格子'));
     source=make('canvas');source.width=1;source.height=1;source.setAttribute('aria-label','原图定位预览');
     sourcePicker=make('select');sourcePicker.setAttribute('aria-label','选择查看的来源截图');sourcePicker.addEventListener('change',()=>focusSource(sourcePicker.value));
-    const original=make('details',null,'ocr-original');original.append(make('summary','查看原图与定位'),sourcePicker,source);
+    const original=make('details',null,'ocr-original');original.append(make('summary','查看原图'),sourcePicker,source);
     batchList=make('section',null,'ocr-batch-list');batchList.setAttribute('aria-label','各截图识别状态');
     list=make('div',null,'ocr-list');
     const diff=make('section',null,'ocr-diff');diff.dataset.diff='';diff.setAttribute('aria-label','导入前后变化');
@@ -340,11 +343,13 @@
       const ids=new Set(NikkeImportModel.bulk(candidates));
       for(const c of candidates)if(ids.has(c.id))c.selected=true;
       invalidate();refreshDuplicates();
-      message('已新增勾选 '+ids.size+' 项可信结果。低置信度、读数冲突及型号或时长待确认项保留待复核；请预览后确认填入。');
+      message('已新增勾选 '+ids.size+' 项，低置信度和冲突项请手动核对。');
     });selectAllButton.dataset.selectTrusted='';selectAllButton.disabled=true;
     clearButton=button('取消全选',()=>{for(const c of candidates)c.selected=false;invalidate();refreshDuplicates();message('已取消全部勾选');});clearButton.dataset.clearSelection='';clearButton.disabled=true;
-    bar.append(make('strong','请对照原图核对'),selectAllButton,clearButton,button('重新选图',()=>fileInput.click()));
-    dialog.append(head,steps,tools,intro,status,batchList,bar,count,filterLabel,original,list,diff,footer);document.body.append(dialog);
+    bar.append(selectAllButton,clearButton,button('重新选图',()=>fileInput.click()));
+    const batch=make('details',null,'ocr-files');batch.append(make('summary','截图详情'),batchList);
+    const options=make('div',null,'ocr-options');options.append(filterLabel,original,batch);
+    dialog.append(head,steps,tools,intro,status,bar,count,options,list,diff,footer);document.body.append(dialog);
     dialog.addEventListener('close',()=>{stop();releaseImages();candidates=[];list.replaceChildren();invalidate();});
     dialog.addEventListener('dragover',e=>{e.preventDefault();});
     dialog.addEventListener('drop',e=>{e.preventDefault();run(e.dataTransfer.files);});

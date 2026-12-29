@@ -1,5 +1,5 @@
 {
-  "version": "20261230c",
+  "version": "20261230d",
   "runtime": "onnxruntime-web 1.31.1",
   "dictionaryEntries": 18708,
   "modelSource": "RapidOCR 3.10.0 default_models.yaml SHA256 verified",
@@ -22,8 +22,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 7889,
-      "sha256": "92da4faa64bf5ac11ca10e35854d0f668515b678e395fbbebab77c1f2487347d"
+      "bytes": 7985,
+      "sha256": "b720022a97fac5f7841b1b0734b963cbd2f85df58a395a9161edbdf9e72c0252"
     },
     {
       "path": "engine.js",
@@ -72,13 +72,13 @@
     },
     {
       "path": "import-ui.js",
-      "bytes": 27333,
-      "sha256": "64cdbd8f327f68619e4dd801a80f8daefc10782610e358cb13a094ee01af3c2a"
+      "bytes": 27322,
+      "sha256": "49e64873d04b1ba55738ccdc293890136de1809db0d517b126aa5e98ea90e03f"
     },
     {
       "path": "import.css",
-      "bytes": 11924,
-      "sha256": "f8512313ee4a396f1e1bcb3ae6631047f6606f2769c3bf9914a77eed6b812b02"
+      "bytes": 15127,
+      "sha256": "61f4a44ce7cac9ec18ed4b575abab61b192775c0d8bd6c0fb69d3c9b175408fc"
     },
     {
       "path": "layout.js",
@@ -161,5 +161,5 @@
     "resourceIcons": "User material screenshot set index 19, normalized to 32px, upper region grayscale templates",
     "specialIcons": "母体A官方Icon与本工位既有用户截图裁片，来源摘要/坐标见special-templates.json；同图标箱仅确定家族，型号需人工确认"
   },
-  "totalBytes": 54753742
+  "totalBytes": 54757030
 }
