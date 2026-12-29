@@ -1,6 +1,6 @@
 'use strict';
-/* A fresh worker per import; terminate cancels loading and late inference. */
-importScripts('resources.js?v=20261229e','glyphs.js?v=20261229e', 'model.js?v=20261229e', 'layout.js?v=20261229e', 'icons.js?v=20261229e');
+/* One worker per batch, sequential images; terminate cancels the whole batch. */
+importScripts('resources.js?v=20261229e','glyphs.js?v=20261229e', 'model.js?v=20261229g', 'layout.js?v=20261229e', 'icons.js?v=20261229e');
 function canvas(w, h) { return new OffscreenCanvas(Math.max(1,Math.round(w)), Math.max(1,Math.round(h))); }
 function crop(src, b, roi, scale, smooth) {
   const x=b.x+b.w*roi[0], y=b.y+b.h*roi[1], w=b.w*roi[2], h=b.h*roi[3];
@@ -45,7 +45,7 @@ self.onmessage = async function (event) {
     const scanProfile=(!held.length&&!marks.some(m=>m.p))||(held.length===3&&boxes.length<16);
     {
     send('progress',{message:'正在加载本地识别模型，首次约需下载49 MiB…'});
-    importScripts('vendor/ort.min.js', 'vendor/dict_small.js', 'engine.js?v=20261229e');
+    if(!self.NikkeOCRWeb)importScripts('vendor/ort.min.js', 'vendor/dict_small.js', 'engine.js?v=20261229g');
     await NikkeOCRWeb.init({recognitionOnly:!scanProfile,base:new URL('./vendor/',self.location.href).href,rec:'PP-OCRv6_rec_small.onnx'});
     }
     const templateResponse=await fetch(new URL('icon-templates.json?v=20261229e',self.location.href));

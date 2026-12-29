@@ -245,8 +245,8 @@
     var t0 = Date.now();
     var detP = base + '../models/' + (opts.det || 'PP-OCRv6_det_tiny.onnx');
     var recP = base + '../models/' + (opts.rec || 'PP-OCRv6_rec_tiny.onnx');
-    if (!opts.recognitionOnly) state.det = await ort.InferenceSession.create(detP, { executionProviders: ['wasm'] });
-    state.rec = await ort.InferenceSession.create(recP, { executionProviders: ['wasm'] });
+    if (!opts.recognitionOnly && !state.det) state.det = await ort.InferenceSession.create(detP, { executionProviders: ['wasm'] });
+    if (!state.rec) state.rec = await ort.InferenceSession.create(recP, { executionProviders: ['wasm'] });
     // tiny 6904 字 / small 18708 字，两套字典不能混用
     state.dict = /small/i.test(recP)
       ? (global.NIKKE_DICT_SMALL || [])

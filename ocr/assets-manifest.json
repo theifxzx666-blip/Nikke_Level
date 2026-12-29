@@ -1,5 +1,5 @@
 {
-  "version": "20261229f",
+  "version": "20261229g",
   "runtime": "onnxruntime-web 1.31.1",
   "dictionaryEntries": 18708,
   "modelSource": "RapidOCR 3.10.0 default_models.yaml SHA256 verified",
@@ -22,13 +22,13 @@
     },
     {
       "path": "README.md",
-      "bytes": 5008,
-      "sha256": "3a8e7ec69bd49ddc1d07fcdbae877772becf3c02733908f3f265551c7b3ef408"
+      "bytes": 5295,
+      "sha256": "5f8accc0f78995fbd0cac884870a192e646e6417f3b0fb8f26a30a5e1425816d"
     },
     {
       "path": "engine.js",
-      "bytes": 9833,
-      "sha256": "466c3f33891ff2bc2a4122636c4cc7d6975cdf28af784ea94afecf34ded621b1"
+      "bytes": 9863,
+      "sha256": "cdd1173105a6249baed077ffdf0681f063f906577c4c1bcf22209e90feb01e0b"
     },
     {
       "path": "glyphs.js",
@@ -72,13 +72,13 @@
     },
     {
       "path": "import-ui.js",
-      "bytes": 18686,
-      "sha256": "2c1f04df77edfc365d889231e7a371c746c76f82514a34390a1a46ae086b0672"
+      "bytes": 23721,
+      "sha256": "bfac06a437bc924d61100c2fffc3e41b741e590d9bc6ea8716abf8d9663af13d"
     },
     {
       "path": "import.css",
-      "bytes": 9340,
-      "sha256": "decc80eb35ed87ffe003581810fdb411b724f0c72115b7db8b6e8701880b0e0c"
+      "bytes": 10872,
+      "sha256": "6ae178b501c5717ee66c27c64c3fad2d68bc3d91219ed00b23489154c3622f68"
     },
     {
       "path": "layout.js",
@@ -87,8 +87,8 @@
     },
     {
       "path": "model.js",
-      "bytes": 5299,
-      "sha256": "8145e3406e6c41aa912eae3499f0e9d49d33fe811daa7e8f17bc2c65582885cc"
+      "bytes": 6352,
+      "sha256": "483ded291a1289f3798f228574c668095c6c84a550e3a75197bac9e9fc3d0581"
     },
     {
       "path": "models/PP-OCRv6_det_tiny.onnx",
@@ -132,8 +132,8 @@
     },
     {
       "path": "worker.js",
-      "bytes": 13578,
-      "sha256": "b665882dc0a9429c14c6ac8fcbc70dfd1380ebe55cb27587184c199cad67a2f4"
+      "bytes": 13602,
+      "sha256": "dbcafc80d33bd4e25a03a4ed59d44808fb7847626d1ff8c9b04e1768af2c7598"
     }
   ],
   "sources": {
@@ -155,5 +155,5 @@
     "glyphs": "Chinese hour labels, multiplication mark and narrow strokes from supplied screenshot crops, normalized to 128px cells. See 识图优化记录_20261229.md",
     "resourceIcons": "User material screenshot set index 19, normalized to 32px, upper region grayscale templates"
   },
-  "totalBytes": 54694809
+  "totalBytes": 54702770
 }

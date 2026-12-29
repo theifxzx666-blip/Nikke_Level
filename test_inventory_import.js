@@ -41,3 +41,18 @@ assert.equal(M.selection(results).length,0);
 assert.equal(M.profile([line('增强',0,0),line('550',110,0),line('551',220,0)])[0].value,'550');
 assert.equal(M.profile([line('增强',0,0),line('551',220,0),line('Lv636',0,100)]).length,0);
 for(const value of ['199','1402','550K'])assert.throws(()=>M.selection([{...results[0],selected:true,value}]));
+// Multiple screenshots are observations of the same inventory, never additions.
+const same=[{...candidates[0],id:'image-0-cell-0',value:'00120'},
+ {...candidates[0],id:'image-1-cell-0',value:'120'}];
+let group=M.observations(same).get(M.target(same[0]));
+assert.equal(group.items.length,2);assert.equal(group.conflict,false);
+assert.throws(()=>M.selection(same),/多格/);
+assert.equal(M.selection([same[0],{...same[1],selected:false}])[0].value,'120');
+group=M.observations([same[0],{...same[1],value:'171'}]).get(M.target(same[0]));
+assert.equal(group.conflict,true);
+assert.equal(M.observations([{...held[0],value:'1.2M'},{...held[0],value:'1200K'}]).get('bare_credit').conflict,false);
+assert.equal(M.observations([{...held[0],value:'1.001K'},{...held[0],value:'1001'}]).get('bare_credit').conflict,false);
+assert.equal(M.observations([{...held[0],value:'1.2M'},{...held[0],value:''}]).get('bare_credit').conflict,true);
+assert.equal(M.observations([{...results[0],value:'550'},{...results[0],value:'551'}]).get('current').conflict,true);
+assert.equal(M.observations([{label:'',hours:null,value:''}]).size,0);
+console.log('batch observations: equivalent values, conflicting values, unknown fields and duplicate-write protection passed');

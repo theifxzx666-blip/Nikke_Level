@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const base = new URL('./', document.currentScript.src);
-  let worker=null, job=0, candidates=[], image=null, imageURL=null, preview=null, undo=null, dialog, status, list, count, filter, source, applyButton, previewButton, fileInput, undoButton;
+  let worker=null, job=0, pending=null, candidates=[], images=[], preview=null, undo=null, dialog, status, list, count, filter, source, sourcePicker, batchList, applyButton, previewButton, fileInput, undoButton, notice, noticeText, noticeUndo;
   const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
   const button=(text,fn)=>{const e=make('button',text);e.type='button';e.addEventListener('click',fn);return e;};
   function hero(i){
@@ -14,6 +14,10 @@
     dialog.querySelectorAll('.ocr-steps span').forEach((el,i)=>el.classList.toggle('active',i===n-1));
   }
   function message(text,error) {status.textContent=text;status.classList.toggle('ocr-error',!!error);if(error)status.scrollIntoView({block:'center'});}
+  function notify(text,error) {
+    notice.hidden=false;noticeText.textContent=text;notice.classList.toggle('ocr-error',!!error);
+    noticeUndo.hidden=!undo;
+  }
   function fields() {
     const map=new Map();
     for(const input of document.querySelectorAll('#formSection input.fixed')) {
@@ -53,19 +57,32 @@
     }
     document.dispatchEvent(new CustomEvent('nikke:inventory-imported'));
   }
-  function stop() {job++;if(worker){worker.terminate();worker=null;}fileInput.disabled=false;dialog.querySelector('[data-cancel]').disabled=true;}
-  function releaseImage() {if(image){image.src='';image=null;}if(imageURL){URL.revokeObjectURL(imageURL);imageURL=null;}source.width=1;source.height=1;}
+  function stop() {job++;if(worker){worker.terminate();worker=null;}if(pending){pending(null);pending=null;}fileInput.disabled=false;dialog.querySelector('[data-cancel]').disabled=true;}
+  function releaseImages() {for(const img of images){if(img.canvas)img.canvas.width=img.canvas.height=1;}images=[];sourcePicker.replaceChildren();batchList.replaceChildren();source.width=1;source.height=1;}
   function invalidate() {preview=null;applyButton.disabled=true;dialog.querySelector('[data-diff]').replaceChildren();updateCount();}
   function updateCount() {
     const selected=candidates.filter(c=>c.selected).length;
-    count.textContent='已找到 '+candidates.filter(c=>c.progress).length+' 项进度 · '+candidates.filter(c=>c.resource).length+' 项持有量 · '+candidates.filter(c=>c.likely&&!c.resource&&!c.progress).length+' 个小时箱 · 已勾选 '+selected+' 项';
+    const groups=[...NikkeImportModel.observations(candidates).values()];
+    count.textContent='已找到 '+candidates.filter(c=>c.progress).length+' 项进度 · '+candidates.filter(c=>c.resource).length+' 项持有量 · '+candidates.filter(c=>c.likely&&!c.resource&&!c.progress).length+' 个小时箱 · 已勾选 '+selected+' 项'+(groups.some(g=>g.items.length>1)?'。重复字段只选一项，不累加；其中 '+groups.filter(g=>g.conflict).length+' 个字段读数不同。':'');
     previewButton.disabled=selected===0;
   }
-  function focusSource(rect) {
-    if(!image)return;const scale=Math.min(1,1100/image.naturalWidth,1100/image.naturalHeight);
-    source.width=Math.round(image.naturalWidth*scale);source.height=Math.round(image.naturalHeight*scale);
-    const g=source.getContext('2d');g.drawImage(image,0,0,source.width,source.height);
-    if(rect){g.strokeStyle='#e43f32';g.lineWidth=3;g.strokeRect(rect[0]*scale,rect[1]*scale,rect[2]*scale,rect[3]*scale);}
+  function focusSource(id,rect) {
+    const img=images.find(i=>i.id===id);if(!img?.canvas)return;sourcePicker.value=id;
+    const scale=Math.min(1,1100/img.canvas.width,1100/img.canvas.height);
+    source.width=Math.round(img.canvas.width*scale);source.height=Math.round(img.canvas.height*scale);
+    const g=source.getContext('2d');g.drawImage(img.canvas,0,0,source.width,source.height);
+    if(rect){g.strokeStyle='#e43f32';g.lineWidth=3;g.strokeRect(rect[0]*img.sx*scale,rect[1]*img.sy*scale,rect[2]*img.sx*scale,rect[3]*img.sy*scale);}
+  }
+  function refreshDuplicates() {
+    const groups=NikkeImportModel.observations(candidates);
+    for(const c of candidates){
+      const row=list.querySelector('[data-candidate="'+c.id+'"]');if(!row)continue;
+      const group=groups.get(NikkeImportModel.target(c)),note=row.querySelector('.ocr-duplicate');
+      note.hidden=!group||group.items.length<2;
+      note.textContent=group?.conflict?'多图读数不同，请对照来源选择一项':'重复字段，只采用勾选的一项，不累加';
+      row.querySelector('input[type=checkbox]').checked=c.selected;
+    }
+    updateCount();
   }
   function render() {
     list.replaceChildren();
@@ -74,21 +91,26 @@
       const row=make('article',null,'ocr-row');row.dataset.candidate=c.id;
       const where=c.progress?c.label:c.resource?'持有量 '+c.label:'R'+c.row+'C'+c.col;
       const crop=make('canvas',null,'ocr-crop');crop.width=180;crop.height=Math.round(180*c.rect[3]/c.rect[2]);
-      crop.getContext('2d').drawImage(image,...c.rect,0,0,180,crop.height);
-      const focus=button('',()=>{focusSource(c.rect);source.closest('details').open=true;source.scrollIntoView({block:'nearest',behavior:'smooth'});});focus.className='ocr-crop-button';focus.setAttribute('aria-label','定位原图 '+where);focus.append(crop);
+      const img=images.find(i=>i.id===c.sourceId);
+      crop.getContext('2d').drawImage(img.canvas,c.rect[0]*img.sx,c.rect[1]*img.sy,c.rect[2]*img.sx,c.rect[3]*img.sy,0,0,180,crop.height);
+      const focus=button('',()=>{focusSource(c.sourceId,c.rect);source.closest('details').open=true;source.scrollIntoView({block:'nearest',behavior:'smooth'});});focus.className='ocr-crop-button';focus.setAttribute('aria-label','定位原图 '+img.name+' '+where);focus.append(crop);
       const controls=make('div',null,'ocr-controls');
       const checkLabel=make('label',null,'ocr-check');const check=make('input');check.type='checkbox';check.checked=c.selected;
       check.setAttribute('aria-label','确认 '+where);
-      check.addEventListener('change',()=>{c.selected=check.checked;invalidate();});
+      function choose(){
+        if(c.selected){const key=NikkeImportModel.target(c);if(key)for(const other of candidates)if(other!==c&&NikkeImportModel.target(other)===key)other.selected=false;}
+        invalidate();refreshDuplicates();
+      }
+      check.addEventListener('change',()=>{c.selected=check.checked;choose();});
       checkLabel.append(check,document.createTextNode('核对无误，选用 '+where));
       const label=make('select');label.setAttribute('aria-label','箱型');
       for(const t of ['',...NikkeImportModel.labels]) {const o=make('option',t||'请选择箱型');o.value=t;label.append(o);}label.value=c.label;
       const hour=make('select');hour.setAttribute('aria-label','小时档');
       for(const h of ['',...NikkeImportModel.hours]) {const o=make('option',h===''?'请选择小时档':h+' 小时');o.value=String(h);hour.append(o);}hour.value=c.hours==null?'':String(c.hours);
       const qty=make('input');qty.type='text';qty.inputMode='numeric';qty.value=c.value;qty.placeholder='未读出，请核对';qty.setAttribute('aria-label','数量');qty.autocomplete='off';
-      label.addEventListener('change',()=>{if(c.resource)return;c.label=label.value;invalidate();});
-      hour.addEventListener('change',()=>{c.hours=hour.value===''?null:Number(hour.value);invalidate();});
-      qty.addEventListener('input',()=>{c.value=qty.value;invalidate();});
+      label.addEventListener('change',()=>{if(c.resource)return;c.label=label.value;choose();});
+      hour.addEventListener('change',()=>{c.hours=hour.value===''?null:Number(hour.value);choose();});
+      qty.addEventListener('input',()=>{c.value=qty.value;invalidate();refreshDuplicates();});
       const inputs=make('div',null,'ocr-values');inputs.append(label,hour,qty);
       if(c.progress){
         label.remove();hour.remove();inputs.style.gridTemplateColumns='1fr';
@@ -99,7 +121,7 @@
           const opt=make('option',name);opt.value=key;label.append(opt);
         }
         label.value=c.resource;label.setAttribute('aria-label','资源种类');
-        label.onchange=()=>{c.resource=label.value;c.label=NikkeImportModel.resources[c.resource];check.setAttribute('aria-label','核对无误，选用持有量 '+c.label);invalidate();};
+        label.onchange=()=>{c.resource=label.value;c.label=NikkeImportModel.resources[c.resource];check.setAttribute('aria-label','核对无误，选用持有量 '+c.label);choose();};
         hour.remove();inputs.style.gridTemplateColumns='1fr 1fr';
         qty.inputMode='text';qty.placeholder='例如 1.2M 或 3500';
       }
@@ -118,39 +140,77 @@
         if(editing)qty.focus();refresh();
       });
       summary.append(name,previous,amount,edit);
+      summary.append(make('small','来源：'+img.name,'ocr-provenance'),make('small','','ocr-duplicate ocr-warning'));
       if(c.issues.some(t=>/分歧|不同|不一致|不清|疑似|不完整|相近/.test(t))){
         summary.append(make('small','读数需复核，请点修改查看','ocr-warning'));
       }controls.prepend(summary);
       inputs.addEventListener('input',refresh);inputs.addEventListener('change',refresh);refresh();
       checkLabel.replaceChildren(check);row.append(checkLabel,focus,controls);list.append(row);
     }
-    updateCount();
+    refreshDuplicates();
   }
-  async function run(file) {
-    stop();candidates=[];list.replaceChildren();invalidate();releaseImage();
-    if(!file)return;
-    if(!/\.(?:png|jpe?g|webp|bmp)$/i.test(file.name)&&!/^image\/(?:png|jpeg|webp|bmp)$/.test(file.type)){message('请选择PNG、JPG、WebP或BMP截图',true);return;}
-    if(file.size>12*1024*1024){message('图片文件超过12 MiB，请裁图或压缩后重试',true);return;}
+  function showResults(text,error) {
+    if(candidates.length){render();step(2);dialog.querySelector('.ocr-filter').hidden=!candidates.some(c=>!c.likely);}
+    message(text,error);
+  }
+  async function run(files) {
+    files=Array.from(files||[]);if(!files.length)return;
+    if(files.length>10||files.reduce((n,f)=>n+f.size,0)>60*1024*1024){message('每次最多选择10张截图，总大小不超过60 MiB，请分批识别',true);return;}
+    stop();candidates=[];list.replaceChildren();invalidate();releaseImages();filter.checked=false;
     const token=++job;
-    step(1);dialog.querySelector('.ocr-original').open=false;message('正在读取新截图…');
-    try {
-      imageURL=URL.createObjectURL(file);image=new Image();image.src=imageURL;await image.decode();
+    step(1);dialog.querySelector('.ocr-original').open=false;
+    fileInput.disabled=true;dialog.querySelector('[data-cancel]').disabled=false;
+    images=files.map((file,i)=>({id:'image-'+i,name:(i+1)+'. '+file.name,state:'等待识别',canvas:null}));
+    function progress(){
+      batchList.replaceChildren();
+      for(const img of images)batchList.append(make('p',img.name+' · '+img.state));
+    }
+    progress();
+    for(let i=0;i<files.length;i++){
       if(token!==job)return;
-      if(image.naturalWidth*image.naturalHeight>16000000||Math.max(image.naturalWidth,image.naturalHeight)>10000)throw Error('图片超过1600万像素或单边10000像素，请裁出背包区域');
-      focusSource();
-      if(!window.Worker||!window.OffscreenCanvas||!window.createImageBitmap)throw Error('浏览器暂不支持本地识别，请更新浏览器或手动填写');
-      worker=new Worker(new URL('worker.js?v=20261229e',base));
-      fileInput.disabled=true;dialog.querySelector('[data-cancel]').disabled=false;message('正在准备识别…');
-      worker.onmessage=event=>{
-        if(token!==job||event.data.id!==token)return;
-        const result=event.data;
-        if(result.type==='progress')message(result.message);
-        if(result.type==='error'){stop();message(result.message+'。可重新选图重试。',true);}
-        if(result.type==='result'){stop();candidates=result.candidates;render();step(2);dialog.querySelector('.ocr-filter').hidden=!candidates.some(c=>!c.likely);message(result.message);}
-      };
-      worker.onerror=event=>{if(token!==job)return;stop();message('识别引擎加载失败，可重新选图重试：'+(event.message||'浏览器未提供详情'),true);};
-      worker.postMessage({file,id:token});
-    } catch(error) {if(token!==job)return;stop();releaseImage();message(error.message,true);}
+      const file=files[i],img=images[i],prefix='第 '+(i+1)+' / '+files.length+' 张 · '+file.name+'：';
+      let bitmap;
+      try{
+        img.state='正在识别';progress();message(prefix+'正在读取截图…');
+        if(!/\.(?:png|jpe?g|webp|bmp)$/i.test(file.name)&&!/^image\/(?:png|jpeg|webp|bmp)$/.test(file.type))throw Error('请选择PNG、JPG、WebP或BMP截图');
+        if(file.size>12*1024*1024)throw Error('文件超过12 MiB，请裁图或压缩');
+        if(!window.Worker||!window.OffscreenCanvas||!window.createImageBitmap)throw Error('浏览器暂不支持本地识别，请更新浏览器或手动填写');
+        bitmap=await createImageBitmap(file);
+        if(token!==job)return;
+        if(bitmap.width*bitmap.height>16000000||Math.max(bitmap.width,bitmap.height)>10000)throw Error('图片超过1600万像素或单边10000像素，请裁图');
+        // Keep bounded previews; release full-size decoded images before inference.
+        const scale=Math.min(1,2000/bitmap.width,2000/bitmap.height);
+        img.canvas=make('canvas');img.canvas.width=Math.round(bitmap.width*scale);img.canvas.height=Math.round(bitmap.height*scale);
+        img.sx=img.canvas.width/bitmap.width;img.sy=img.canvas.height/bitmap.height;
+        img.canvas.getContext('2d').drawImage(bitmap,0,0,img.canvas.width,img.canvas.height);
+        bitmap.close();bitmap=null;
+        const opt=make('option',img.name);opt.value=img.id;sourcePicker.append(opt);
+        if(!worker)worker=new Worker(new URL('worker.js?v=20261229g',base));
+        const result=await new Promise(resolve=>{
+          pending=resolve;
+          worker.onmessage=event=>{
+            if(token!==job||event.data.id!==i)return;
+            if(event.data.type==='progress')message(prefix+event.data.message);
+            else{pending=null;resolve(event.data);}
+          };
+          worker.onerror=event=>{if(token===job){pending=null;resolve({type:'error',message:'识别引擎加载失败：'+(event.message||'请重试')});}};
+          worker.postMessage({file,id:i});
+        });
+        if(token!==job)return;
+        if(result.type==='error')throw Error(result.message);
+        candidates.push(...result.candidates.map(c=>({...c,id:img.id+'-'+c.id,sourceId:img.id})));
+        img.state='识别完成（'+result.candidates.filter(c=>c.likely).length+' 项）';
+      }catch(error){
+        if(token!==job)return;
+        img.state='失败：'+error.message+'；可重新选图重试';
+        if(worker){worker.terminate();worker=null;}
+      }finally{if(bitmap)bitmap.close();}
+      progress();
+    }
+    if(token!==job)return;
+    const failed=images.filter(i=>i.state.startsWith('失败')).length;
+    stop();focusSource(images.find(i=>i.canvas)?.id);
+    showResults('识别完成：'+(files.length-failed)+' / '+files.length+' 张成功'+(failed?'，'+failed+' 张失败，请查看各图提示，可重新选图重试':'')+'。请逐项核对后勾选；同一字段只采用一项，不累加。',failed>0);
   }
   function showPreview() {
     try {
@@ -174,7 +234,7 @@
       for(const c of preview.changes)put(map,c,c.value);
       try{commit(map);}catch(error){for(const c of preview.changes)put(map,c,before[c.key]);try{commit(map);}catch(rollbackError){throw Error(error.message+'；本地保存恢复失败，请检查存储空间并重新保存表单');}throw error;}
       undo=preview.changes.map(c=>({...c,old:before[c.key]}));undoButton.disabled=false;
-      const changed=undo.length;invalidate();step(2);render();message('已填入并保存 '+changed+' 项，可关闭后按原入口计算，或撤销本次填入');
+      const changed=undo.length;invalidate();dialog.close();notify('✓ 导入成功，已填入并保存 '+changed+' 项。');
     }catch(error){message(error.message,true);}
   }
   function undoImport() {
@@ -184,17 +244,19 @@
       if(undo.some(c=>map.get(c.key).value!==c.value))throw Error('导入后有字段已被修改，保留你的新值；请手动核对后恢复');
       for(const c of undo)put(map,c,c.old);
       try{commit(map);}catch(error){for(const c of undo)put(map,c,c.value);try{commit(map);}catch(ignored){}throw error;}
-      undo=null;undoButton.disabled=true;invalidate();step(2);render();message('已撤销并保存本次填入');
-    }catch(error){message(error.message,true);}
+      undo=null;undoButton.disabled=true;invalidate();
+      if(dialog.open){step(candidates.length?2:1);if(candidates.length)render();message('已撤销并保存本次填入');}
+      notify('已撤销并保存本次填入');
+    }catch(error){if(dialog.open)message(error.message,true);else notify(error.message,true);}
   }
   let rulesPromise;
   function rules() {
     if(window.NikkeImportModel)return Promise.resolve();
-    if(!rulesPromise)rulesPromise=new Promise((resolve,reject)=>{const s=make('script');s.src=new URL('model.js?v=20261229e',base);s.onload=resolve;s.onerror=()=>{rulesPromise=null;s.remove();reject(Error('识图组件加载失败，请重试'));};document.head.append(s);});
+    if(!rulesPromise)rulesPromise=new Promise((resolve,reject)=>{const s=make('script');s.src=new URL('model.js?v=20261229g',base);s.onload=resolve;s.onerror=()=>{rulesPromise=null;s.remove();reject(Error('识图组件加载失败，请重试'));};document.head.append(s);});
     return rulesPromise;
   }
   async function open() {
-    try {await rules();if(!dialog)buildDialog();step(1);dialog.showModal();dialog.scrollTop=0;message('每次识别一张，截图仅在本机处理。首次需下载约 51 MiB 模型。');}
+    try {await rules();if(!dialog)buildDialog();step(1);dialog.showModal();dialog.scrollTop=0;message('可一次选择多张截图（最多10张），逐张识别后统一核对。截图仅在本机处理，首次需下载约 51 MiB 模型。');}
     catch(error){window.alert(error.message);}
   }
   function buildDialog() {
@@ -207,18 +269,24 @@
     for(const [name,path] of [['同步器等级','个人资料 › 前哨基地 › 同步等级'],['普通 / 困难战役','个人资料 › 基本信息 › 进度'],['资源持有量','物品栏 › 材料，或同步器 › 增强'],['小时箱库存','物品栏 › 消耗，保留时长与数量']]){
       const item=make('div');item.append(make('b',name),make('span',path));intro.append(item);
     }
-    fileInput=make('input');fileInput.type='file';fileInput.accept='image/png,image/jpeg,image/webp,image/bmp';fileInput.id='ocrFile';
-    fileInput.addEventListener('change',()=>{const file=fileInput.files[0];fileInput.value='';run(file);});
-    const fileLabel=make('label','选择截图（也可拖入或粘贴一张图片）');fileLabel.htmlFor='ocrFile';
-    const cancel=button('取消识别',()=>{stop();message('已取消，可重新选图');});cancel.dataset.cancel='';cancel.disabled=true;
-    const tools=make('div',null,'ocr-tools');fileLabel.textContent='也可拖入或粘贴截图，请保留栏目名和完整数字';
-    const choose=button('＋ 选择截图',()=>fileInput.click());
+    fileInput=make('input');fileInput.type='file';fileInput.multiple=true;fileInput.accept='image/png,image/jpeg,image/webp,image/bmp';fileInput.id='ocrFile';
+    fileInput.addEventListener('change',()=>{const files=Array.from(fileInput.files);fileInput.value='';run(files);});
+    const fileLabel=make('label');fileLabel.htmlFor='ocrFile';
+    const cancel=button('取消识别',()=>{
+      stop();for(const img of images)if(img.state==='等待识别'||img.state==='正在识别')img.state='已取消';
+      batchList.replaceChildren(...images.map(img=>make('p',img.name+' · '+img.state)));
+      focusSource(images.find(i=>i.canvas)?.id);showResults('已取消后续识别'+(candidates.length?'，已完成结果已保留，可继续核对':'，可重新选图'));
+    });cancel.dataset.cancel='';cancel.disabled=true;
+    const tools=make('div',null,'ocr-tools');fileLabel.textContent='支持多选、拖入或粘贴多张截图；最多10张，每张12 MiB，总计60 MiB';
+    const choose=button('＋ 选择截图（可多选）',()=>fileInput.click());
     tools.append(choose,fileLabel,fileInput,cancel);
     status=make('p','等待选择截图','ocr-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
     count=make('p','');filter=make('input');filter.type='checkbox';filter.addEventListener('change',render);
     const filterLabel=make('label',null,'ocr-check');filterLabel.append(filter,document.createTextNode('显示全部格子（可手动补充未识别项）'));
     source=make('canvas');source.width=1;source.height=1;source.setAttribute('aria-label','原图定位预览');
-    const original=make('details',null,'ocr-original');original.append(make('summary','查看原图与定位'),source);
+    sourcePicker=make('select');sourcePicker.setAttribute('aria-label','选择查看的来源截图');sourcePicker.addEventListener('change',()=>focusSource(sourcePicker.value));
+    const original=make('details',null,'ocr-original');original.append(make('summary','查看原图与定位'),sourcePicker,source);
+    batchList=make('section',null,'ocr-batch-list');batchList.setAttribute('aria-label','各截图识别状态');
     list=make('div',null,'ocr-list');
     const diff=make('section',null,'ocr-diff');diff.dataset.diff='';diff.setAttribute('aria-label','导入前后变化');
     previewButton=button('预览所选变化',showPreview);previewButton.disabled=true;
@@ -227,15 +295,20 @@
     const footer=make('footer');footer.append(previewButton,applyButton,undoButton,button('返回修改',()=>{invalidate();step(2);message('请核对后勾选要填入的项目');}));
     count.className='ocr-count';filterLabel.classList.add('ocr-filter');
     const bar=make('div',null,'ocr-bar');
-    bar.append(make('strong','英雄侦察完毕！请对照原图勾选'),button('换一张',()=>fileInput.click()));
-    dialog.append(head,steps,tools,intro,status,bar,count,filterLabel,original,list,diff,footer);document.body.append(dialog);
-    dialog.addEventListener('close',()=>{stop();releaseImage();candidates=[];list.replaceChildren();invalidate();});
+    bar.append(make('strong','英雄侦察完毕！请对照原图勾选'),button('重新选图',()=>fileInput.click()));
+    dialog.append(head,steps,tools,intro,status,batchList,bar,count,filterLabel,original,list,diff,footer);document.body.append(dialog);
+    dialog.addEventListener('close',()=>{stop();releaseImages();candidates=[];list.replaceChildren();invalidate();});
     dialog.addEventListener('dragover',e=>{e.preventDefault();});
-    dialog.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.length!==1){message('本轮只支持单张截图，请每次导入一张',true);return;}run(e.dataTransfer.files[0]);});
-    dialog.addEventListener('paste',e=>{if(e.target.matches('input[type=text],textarea'))return;const files=[...e.clipboardData.items].filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile());if(files.length===1){e.preventDefault();run(files[0]);}});
+    dialog.addEventListener('drop',e=>{e.preventDefault();run(e.dataTransfer.files);});
+    dialog.addEventListener('paste',e=>{if(e.target.matches('input[type=text],textarea'))return;const files=[...e.clipboardData.items].filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter(Boolean);if(files.length){e.preventDefault();run(files);}});
   }
   function init(){
     const form=document.getElementById('formSection');if(!form)return;
+    notice=make('aside',null,'ocr-notice');notice.id='ocrNotice';notice.hidden=true;
+    noticeText=make('span');noticeText.setAttribute('role','status');noticeText.setAttribute('aria-live','polite');
+    noticeUndo=button('撤销本次填入',undoImport);noticeUndo.dataset.noticeUndo='';
+    const dismiss=button('关闭提示',()=>{notice.hidden=true;});dismiss.setAttribute('aria-label','关闭导入提示');
+    notice.append(noticeText,noticeUndo,dismiss);document.body.append(notice);
     const entry=make('div',null,'ocr-entry');const openButton=button('开始识别 ›',open);openButton.id='btnInventoryImport';
     const copy=make('div');copy.append(make('strong','截图导入'),make('span','等级、关卡、资源与箱子'));
     entry.append(hero(1),copy,openButton);

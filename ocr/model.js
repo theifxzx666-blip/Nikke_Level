@@ -63,6 +63,28 @@
     }
     return out;
   }
+  function target(c) {
+    if(c.progress)return Object.hasOwn(progress,c.progress)?c.progress:null;
+    if(c.resource)return Object.hasOwn(resources,c.resource)?c.resource:null;
+    return labels.includes(c.label)&&hours.includes(Number(c.hours))?key(c.label,c.hours):null;
+  }
+  function observations(candidates) {
+    const groups=new Map();
+    for(const c of candidates){
+      const k=target(c);if(!k)continue;
+      if(!groups.has(k))groups.set(k,{items:[],values:new Set(),conflict:false});
+      const group=groups.get(k);group.items.push(c);
+      let value=c.resource?amount(c.value):c.progress?normalize(c.value):count(c.value);
+      if(c.resource&&value!==null){
+        const m=/^(\d+)(?:\.(\d+))?([KMB万亿]?)$/.exec(value);
+        const places=({'':0,K:3,M:6,B:9,万:4,亿:8})[m[3]];
+        value=Number(m[1]+(m[2]||'').slice(0,places).padEnd(places,'0'));
+      }
+      group.values.add(value===null||value===''?'未读出':String(value));
+      group.conflict=group.values.size>1;
+    }
+    return groups;
+  }
   function selection(candidates) {
     const changes = [], seen = new Set();
     for (const c of candidates.filter(c => c.selected)) {
@@ -93,5 +115,5 @@
   function compare(changes, before, current) {
     return changes.filter(c => !Object.prototype.hasOwnProperty.call(current,c.key) || before[c.key] !== current[c.key]).map(c => c.key);
   }
-  return {profile,progress,resources,amount,labels, hours, colorLabels, normalize, count, hour, key, selection, compare};
+  return {profile,progress,resources,amount,labels, hours, colorLabels, normalize, count, hour, key, target, observations, selection, compare};
 });

@@ -99,3 +99,16 @@ body.m-body #formSection .ocr-entry button{background:#ffda43;color:#102e58}
 
 #ocrDialog .ocr-filter[hidden]{display:none}
 @media(max-width:600px){#ocrDialog[open]{height:fit-content;top:auto;bottom:0}}
+
+/* Batch provenance and an accessible, persistent confirmation outside the dialog. */
+#ocrDialog .ocr-provenance,#ocrDialog .ocr-duplicate{grid-column:1/-1;font-size:12px;overflow-wrap:anywhere}
+#ocrDialog .ocr-batch-list{max-height:170px;overflow:auto;overflow-wrap:anywhere;color:#536d8d;font-size:12px}
+#ocrDialog .ocr-batch-list:empty,#ocrDialog[data-step="3"] .ocr-batch-list,#ocrDialog .ocr-duplicate[hidden]{display:none}
+#ocrDialog .ocr-original select{margin:6px 0}
+.ocr-notice{position:fixed;z-index:10000;right:16px;bottom:max(16px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:10px;align-items:center;width:min(500px,calc(100vw - 32px));box-sizing:border-box;padding:16px;border:2px solid #1559c6;border-left:7px solid #ffda43;border-radius:12px;background:#f2f8ff;color:#102f68;box-shadow:0 6px 30px #102f6855;font:14px/1.5 system-ui,sans-serif}
+.ocr-notice span{flex:1 1 100%;overflow-wrap:anywhere;font-weight:bold}
+.ocr-notice button{font:inherit;min-height:42px;padding:8px 12px;border:1px solid #adc7ef;border-radius:7px;background:white;color:#1559c6;cursor:pointer}
+.ocr-notice button[data-notice-undo]{background:#1559c6;color:white}
+.ocr-notice.ocr-error{border-color:#b94829;background:#fff0e9;color:#9d361e}
+.ocr-notice[hidden],.ocr-notice button[hidden]{display:none}
+@media(max-width:600px){#ocrDialog .ocr-summary .ocr-provenance,#ocrDialog .ocr-summary .ocr-duplicate{grid-area:auto/1/auto/-1}.ocr-notice{right:10px;width:calc(100vw - 20px);bottom:max(10px,env(safe-area-inset-bottom))}}
