@@ -131,51 +131,65 @@ body.m-body #formSection .ocr-entry button{background:#ffda43;color:#102e58}
  #ocrDialog .ocr-figure b{font-size:15px}
 }
 
-/* Review cards */
-#ocrDialog[data-step="2"]{width:min(960px,96vw);background:#f4f7fc;color:#172e50}
-#ocrDialog[data-step="2"] header{min-height:62px}
-#ocrDialog[data-step="2"] header img{height:60px}
-#ocrDialog[data-step="2"] .ocr-steps{padding:10px 0;margin-bottom:8px}
-#ocrDialog[data-step="2"] .ocr-status:not(.ocr-error){padding:4px 0;background:none;color:#506683}
-#ocrDialog .ocr-bar{justify-content:flex-start;margin:12px 0}
-#ocrDialog .ocr-bar button{font-weight:600;border-color:#c5d4eb}
+
+/* Laplace inventory */
+#ocrDialog{--ink:var(--lap-ink,#163768);--blue:var(--lap-blue,#1657ba);--gold:var(--lap-gold,#ffda44);width:min(924px,96vw);color:var(--ink);border:2px solid var(--ink);border-radius:12px;background:radial-gradient(#cfe1f7 1px,transparent 1px) 0 0/8px 8px,#f2f7ff;box-shadow:5px 6px var(--ink)}
+#ocrDialog header{justify-content:start;gap:12px;min-height:78px;background:radial-gradient(#fff3 1px,transparent 1px) 0 0/6px 6px,linear-gradient(110deg,#123579 0 12%,#1657ba 12% 65%,#246bd0 65% 68%,#1657ba 68%)}
+#ocrDialog header img,#ocrDialog[data-step] header img{width:84px;height:78px;margin:0}
+#ocrDialog header h2{display:flex;align-items:center;gap:10px;font-size:23px;letter-spacing:1px;text-shadow:2px 2px #102f68}
+#ocrDialog h2:after{content:"";width:30px;height:16px;transform:skew(-25deg);background:repeating-linear-gradient(90deg,var(--gold) 0 5px,transparent 5px 9px)}
+#ocrDialog header button{margin-left:auto}
+#ocrDialog .ocr-steps{display:grid;grid-template-columns:repeat(3,1fr);padding:0;margin-bottom:10px;text-align:center;border-bottom:1px solid #93b7e6}
+#ocrDialog .ocr-steps span{padding:8px;font-size:14px;letter-spacing:1px}
+#ocrDialog .ocr-steps .active{background:var(--ink);color:var(--gold);box-shadow:inset 0 -3px var(--gold)}
+#ocrDialog button{font-weight:700;border-radius:7px}
+#ocrDialog .ocr-tools,#ocrDialog .ocr-intro div,#ocrDialog .ocr-row,#ocrDialog .ocr-diff:not(:empty){background:white;border:1px solid #7098cd;box-shadow:2px 3px #b5ceee;border-radius:9px}
+#ocrDialog .ocr-tools{border:2px dashed #7098cd}
+#ocrDialog .ocr-intro strong{border:0;padding:0}
+#ocrDialog .ocr-intro strong:before{content:"";display:inline-block;width:17px;height:22px;background:var(--gold);vertical-align:middle;margin-right:6px;clip-path:polygon(39% 0,100% 0,60% 39%,91% 39%,10% 100%,35% 54%,0 54%)}
+#ocrDialog .ocr-intro b{display:inline-block;background:#e6f1ff;padding:2px 8px;border-radius:4px;margin-right:8px}
+#ocrDialog .ocr-status{font-size:13px;padding:6px 9px;margin:6px 0}
+#ocrDialog .ocr-status:not(.ocr-error){background:#dfedff;color:var(--ink)}
+#ocrDialog .ocr-bar{justify-content:flex-start;gap:8px;margin:10px 0}
+#ocrDialog .ocr-bar button{font-size:14px;min-height:40px;padding:6px 12px;box-shadow:1px 2px #b5ceee}
 #ocrDialog .ocr-bar button:last-child{margin-left:auto}
-#ocrDialog .ocr-count{font-weight:700;font-size:15px}
-#ocrDialog .ocr-options{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;font-size:13px;color:#35557d}
+#ocrDialog .ocr-count{font-weight:800;font-size:14px;margin:0}
+#ocrDialog .ocr-options{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:13px;color:#35557d}
 #ocrDialog .ocr-options details{margin:0}
 #ocrDialog .ocr-options details[open]{flex-basis:100%}
 #ocrDialog[data-step="3"] .ocr-options,#ocrDialog[data-step="1"] .ocr-files:has(section:empty){display:none}
-#ocrDialog .ocr-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch;margin-top:6px}
-#ocrDialog .ocr-row{background:white;border:1px solid #dce5f1;border-radius:14px;grid-template-columns:24px 76px minmax(0,1fr);padding:14px 12px;gap:10px;box-shadow:0 2px 5px #18385806}
-#ocrDialog .ocr-row:has(input:checked){background:#eef5ff;border-color:#619bfa}
+#ocrDialog .ocr-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:6px 0 16px}
+#ocrDialog .ocr-row{grid-template-columns:24px 76px minmax(0,1fr);padding:10px;gap:10px;min-height:118px;position:relative}
+#ocrDialog .ocr-row:has(input:checked){background:linear-gradient(108deg,#deedff 0 11%,#f5faff 11%);border-color:var(--blue);box-shadow:2px 3px var(--blue),inset 4px 0 var(--gold)}
 #ocrDialog .ocr-row .ocr-check{justify-content:center}
-#ocrDialog .ocr-figure{gap:5px}
-#ocrDialog .ocr-figure b{font-variant-numeric:tabular-nums}
-#ocrDialog .ocr-summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 9px}
-#ocrDialog .ocr-summary strong{flex:1 0 calc(100% - 52px);font-size:15px}
-#ocrDialog .ocr-summary button{min-height:34px;padding:3px 5px;font-size:13px;font-weight:600}
-#ocrDialog .ocr-summary small{font-size:12px;line-height:1.5}
-#ocrDialog .ocr-summary .ocr-provenance{border-left:1px solid #cad6e7;padding-left:9px}
-#ocrDialog .ocr-summary .ocr-confidence{border-radius:6px;background:#e1f5ee;padding:2px 7px}
-#ocrDialog .ocr-summary .ocr-confidence.ocr-warning{background:#fff2d9;color:#915300}
-#ocrDialog .ocr-summary .ocr-duplicate,#ocrDialog .ocr-summary .ocr-order{order:2;width:100%;text-wrap:pretty;background:none;color:#80501c;padding:0}
-#ocrDialog .ocr-summary .ocr-duplicate{color:#586e88}
-#ocrDialog .ocr-summary .ocr-order button{margin-top:5px;background:#edf4ff;padding:5px 9px}
+#ocrDialog .ocr-figure{gap:0}
+#ocrDialog .ocr-figure button,#ocrDialog .ocr-figure .ocr-crop{width:66px;height:66px;border-radius:7px;display:block}
+#ocrDialog .ocr-figure b{font:800 15px/23px system-ui;color:white;background:var(--ink);padding:0 4px;min-width:66px;border-radius:4px;position:relative;margin-top:-1px;font-variant-numeric:tabular-nums}
+#ocrDialog .ocr-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 4px}
+#ocrDialog .ocr-summary strong{font-size:15px;line-height:1.35}
+#ocrDialog .ocr-summary button{min-height:32px;padding:4px 8px;font-size:13px;font-weight:bold;grid-area:auto;background:#e8f2ff}
+#ocrDialog .ocr-tags{grid-area:2/1/3/-1;display:flex;gap:4px;flex-wrap:wrap}
+#ocrDialog .ocr-summary .ocr-tags small,#ocrDialog .ocr-summary .ocr-order{font-size:12px;line-height:20px;padding:1px 6px;background:#eff3fa;color:#435b7b;border-radius:4px}
+#ocrDialog .ocr-summary .ocr-tags .ocr-confidence{background:#d9f5ec;color:#11634c;font-weight:bold}
+#ocrDialog .ocr-summary .ocr-tags .ocr-warning{background:#fff0c4;color:#835000}
+#ocrDialog .ocr-summary .ocr-order{grid-area:3/1/4/-1;display:flex;align-items:center;gap:6px;padding:0;background:none}
+#ocrDialog .ocr-summary .ocr-order[hidden]{display:none}
+#ocrDialog .ocr-order button{background:var(--gold);color:var(--ink);border:1px solid var(--ink);box-shadow:1px 1px var(--ink)}
 #ocrDialog .ocr-values{margin-top:10px;display:flex;flex-wrap:wrap}
 #ocrDialog .ocr-values select:first-child{flex:1 0 100%}
 #ocrDialog .ocr-values :is(select,input){flex:1 1 40%;font-size:14px}
 #ocrDialog .ocr-reason{font-size:12px;color:#596d88}
 #ocrDialog .ocr-row.editing{grid-column:1/-1}
-#ocrDialog[data-step="2"] footer{background:#f4f7fc}
+#ocrDialog footer{background:#f2f7ff}
+#ocrDialog footer button:first-child,#ocrDialog .ocr-tools button:first-child{background:var(--gold);color:var(--ink);border:2px solid var(--ink);box-shadow:2px 2px var(--ink)}
 @media(max-width:800px){
- #ocrDialog .ocr-list{grid-template-columns:minmax(0,1fr)}
- #ocrDialog[data-step="2"]{width:100%}
- #ocrDialog .ocr-row{padding:10px 8px;gap:6px;grid-template-columns:22px 72px minmax(0,1fr)}
- #ocrDialog .ocr-bar{gap:5px}
- #ocrDialog .ocr-bar button{font-size:13px;padding:6px 9px}
+ #ocrDialog .ocr-list{grid-template-columns:minmax(0,1fr);gap:9px}
+ #ocrDialog{width:100%;box-shadow:none}
+ #ocrDialog .ocr-row{padding:8px;gap:6px;grid-template-columns:22px 70px minmax(0,1fr)}
+ #ocrDialog .ocr-bar button{font-size:13px;padding:6px 8px}
  #ocrDialog .ocr-options{gap:3px 10px}
- #ocrDialog .ocr-list{gap:8px}
- #ocrDialog .ocr-bar{margin:7px 0}
- #ocrDialog .ocr-summary .ocr-order button{min-height:40px}
  #ocrDialog .ocr-summary strong{font-size:14px}
+ #ocrDialog .ocr-intro{grid-template-columns:1fr}
+ #ocrDialog header h2{font-size:19px}
+ #ocrDialog header{gap:6px}
 }
