@@ -4996,7 +4996,11 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
     state.form = defaultForm();
   }
 
+  var costLevel = null;
+  var manualCosts = new Set();
   function collectForm() {
+    // OCR、Tap 和存档恢复可能直接写入等级，保存和计算前都要核对。
+    if (costLevel !== null && Number(val("f_current")) !== costLevel) syncCostFromLevel();
     var f = state.form;
     f.manual_date = $("f_recorded").dataset.manual === "1"; f.recorded = val("f_recorded"); f.current = val("f_current"); f.target = val("f_target"); f.alternate = val("f_alternate");
     f.normal_stage = val("f_normal_stage"); f.hard_stage = val("f_hard_stage"); f.progress_fix = val("f_progress_fix"); f.base = val("f_base"); f.tactics = val("f_tactics");
@@ -5572,6 +5576,8 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
 
   function syncCostFromLevel() {
     var lvl = parseInt(val("f_current"), 10) || 0;
+    costLevel = lvl;
+    manualCosts.clear();
     var t = tierValueAt(COST_TIERS, lvl);
     if (t) {
       // 默认按当前同步器等级所在档位直接写入（可手动覆盖）
@@ -5681,12 +5687,13 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
       return { credit: Math.round(chosen.credit * 1000), battle_data: Math.round(chosen.battle_data * 1000), core_dust: Number(chosen.core_dust) };
     }
     var perLevel = { credit: 0, battle_data: 0, core_dust: 0 };
-    var hasManual = f.cost_credit || f.cost_battle || f.cost_dust;
+    // 自动预填仅用于显示，只有用户编辑过的单项可覆盖表值。
+    var hasManual = costLevel === currentLevel && manualCosts.size > 0;
     if (hasManual) {
       var t = tierValue(COST_TIERS, currentLevel);
-      perLevel.credit = f.cost_credit ? C.num(f.cost_credit, 0) : (t ? t.credit : 0);
-      perLevel.battle_data = f.cost_battle ? C.num(f.cost_battle, 0) : (t ? t.battle_data : 0);
-      perLevel.core_dust = f.cost_dust ? C.num(f.cost_dust, 0) : (t ? t.core_dust : 0);
+      perLevel.credit = manualCosts.has("cost_credit") && f.cost_credit ? C.num(f.cost_credit, 0) : (t ? t.credit : 0);
+      perLevel.battle_data = manualCosts.has("cost_battle") && f.cost_battle ? C.num(f.cost_battle, 0) : (t ? t.battle_data : 0);
+      perLevel.core_dust = manualCosts.has("cost_dust") && f.cost_dust ? C.num(f.cost_dust, 0) : (t ? t.core_dust : 0);
       // 手填仅覆盖当前等级所在档位（[档起点, 下一档起点)）；跨入更高档仍按内置档位表逐级递增，与游戏阶梯判定一致
       var at = tierValueAt(COST_TIERS, currentLevel);
       if (at) {
@@ -6867,6 +6874,13 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
       var fb0 = $("f_future_base");
       if (fb0) fb0.dispatchEvent(new Event("change", { bubbles: true }));
       onFormChange();
+    });
+    ["cost_credit", "cost_battle", "cost_dust"].forEach(function (key) {
+      function markManual() {
+        if (costLevel === Number(val("f_current"))) manualCosts.add(key);
+      }
+      $("f_" + key).addEventListener("input", markManual);
+      $("f_" + key).addEventListener("change", markManual);
     });
     $("f_current").addEventListener("change", function () { syncCostFromLevel(); onFormChange(); });
     $("f_target").addEventListener("change", function () { renderCostPreview(); onFormChange(); });
