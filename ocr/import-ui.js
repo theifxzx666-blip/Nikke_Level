@@ -16,8 +16,10 @@
   }
   function message(text,error) {status.textContent=text;status.classList.toggle('ocr-error',!!error);if(error)status.scrollIntoView({block:'center'});}
   function notify(text,error) {
-    notice.hidden=false;noticeText.textContent=text;notice.classList.toggle('ocr-error',!!error);
+    noticeText.textContent=text;notice.classList.toggle('ocr-error',!!error);
     noticeUndo.hidden=!undo;
+    const line=error?'鸟宝宝，数据变了！点我核对一下。':undo?'侦察完毕！已填入 '+undo.length+' 项，点我查看或撤销！':'撤销成功！物资已恢复原样！';
+    Mission.notifyImport(notice,line);
   }
   function fields() {
     const map=new Map();
@@ -424,11 +426,10 @@
   }
   function init(){
     const form=document.getElementById('formSection');if(!form)return;
-    notice=make('aside',null,'ocr-notice');notice.id='ocrNotice';notice.hidden=true;
-    noticeText=make('span');noticeText.setAttribute('role','status');noticeText.setAttribute('aria-live','polite');
+    notice=make('div');notice.id='ocrNotice';
+    noticeText=make('span');
     noticeUndo=button('撤销本次填入',undoImport);noticeUndo.dataset.noticeUndo='';
-    const dismiss=button('关闭提示',()=>{notice.hidden=true;});dismiss.setAttribute('aria-label','关闭导入提示');
-    notice.append(noticeText,noticeUndo,dismiss);document.body.append(notice);
+    notice.append(noticeText,noticeUndo);
     const entry=make('div',null,'ocr-entry');const openButton=button('开始识别 ›',open);openButton.id='btnInventoryImport';
     const copy=make('div');copy.append(make('strong','截图导入'),make('span','等级、关卡、资源与箱子'));
     entry.append(hero(1),copy,openButton);

@@ -20,11 +20,76 @@ window.Mission=(()=>{
       document.body.append(d);d.showModal();
     });
   }
-  let session,undo;
+  let session,undo,desk;
+  function createDesk(){
+    const root=el('aside','');
+    root.id='heroDesk';
+    root.setAttribute('aria-label','拉普拉斯助手');
+    root.innerHTML=`
+      <div class="hero-panel" id="heroPanel" hidden>
+        <div class="hero-head"><strong>拉普拉斯通信</strong><button class="hero-fold" type="button">收至侧边</button><button class="hero-close" type="button" aria-label="关闭助手面板">×</button></div>
+        <div class="hero-stack"></div>
+        <details class="hero-tips"><summary>英雄小课堂 · 怎么撤销？</summary>
+          <p>鸟宝宝，截图填错了？点「撤销本次填入」，我会把原来的数值放回去！改过的字段会受到保护。</p>
+          <p>扣错箱子就点「撤销本次扣除」。记得在再次编辑、重算或离开页面前行动！</p>
+        </details>
+      </div>
+      <div class="hero-pop" hidden><button type="button" class="hero-read"></button><button type="button" class="hero-dismiss" aria-label="关闭气泡">×</button></div>
+      <button type="button" class="hero-face" aria-label="拉普拉斯助手" aria-controls="heroPanel" aria-expanded="false"><img src="assets/laplace-tilt.png" alt=""><span class="hero-alert" hidden>!</span></button>
+      <button type="button" class="hero-restore" hidden aria-label="展开拉普拉斯助手">助手</button>
+      <span class="hero-live" role="status" aria-live="polite"></span>`;
+    document.body.append(root);
+    const q=name=>root.querySelector('.hero-'+name);
+    const panel=q('panel'),face=q('face'),pop=q('pop'),alert=q('alert'),stack=q('stack'),restore=q('restore');
+    const portrait=face.querySelector('img');
+    let timer,latest;
+    function silence(read){
+      clearTimeout(timer);pop.hidden=true;
+      if(read){alert.hidden=true;portrait.src='assets/laplace-tilt.png';face.setAttribute('aria-label','拉普拉斯助手')}
+    }
+    function show(open,fold=false){
+      silence(true);
+      face.hidden=fold;restore.hidden=!fold;
+      panel.hidden=!open;
+      face.setAttribute('aria-expanded',String(open));
+      if(open){portrait.src='ocr/hero-2.png';q('tips').open=!stack.childElementCount;stack.scrollTop=0;q('close').focus({preventScroll:true})}
+    }
+    face.onclick=()=>show(panel.hidden);
+    q('read').onclick=restore.onclick=()=>show(true);
+    q('close').onclick=q('dismiss').onclick=()=>{show(false);face.focus({preventScroll:true})};
+    q('fold').onclick=()=>{show(false,true);restore.focus({preventScroll:true})};
+    document.addEventListener('pointerdown',e=>{
+      if(root.contains(e.target))return;
+      if(!panel.hidden)show(false);
+      else if(!pop.hidden)silence(false);
+    });
+    document.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&(!panel.hidden||!pop.hidden)&&!document.querySelector('dialog[open]'))q('close').click();
+    });
+    function clear(kind){
+      stack.querySelector('[data-note="'+kind+'"]')?.remove();
+      if(latest===kind)silence(true);
+      if(!stack.childElementCount)q('tips').open=true;
+    }
+    function post(kind,node,text){
+      clear(kind);
+      node.dataset.note=kind;stack.prepend(node);
+      q('live').textContent=text;
+      show(false);
+      latest=kind;
+      portrait.src='assets/laplace-03.png';
+      q('read').textContent=text;pop.hidden=false;alert.hidden=false;
+      face.setAttribute('aria-label','拉普拉斯助手，有新消息');
+      timer=setTimeout(()=>{if(!pop.contains(document.activeElement))silence(false)},6000);
+    }
+    return {post,clear};
+  }
+  document.addEventListener('DOMContentLoaded',()=>{desk=createDesk()});
   function prepare(snap,defs){session={snap,defs,owner:account()}}
   function saved(key,calculate,collect,manual){
     const current=session;
     undo=null;
+    desk.clear("spend");
     const fingerprint=()=>JSON.stringify([collect(),[...manual],document.getElementById('v11Srv')?.value,localStorage.getItem(key)]);
     const stamp=fingerprint();
     current.valid=()=>current===session&&current.owner===account()&&stamp===fingerprint();
@@ -42,7 +107,7 @@ window.Mission=(()=>{
         calculate(true);
         if(changes.some(c=>c.input.value!==String(back?c.before:c.after)))throw Error();
         undo=back?null:{changes,manual:oldManual,session};
-        receipt(back?'已撤销，库存和等级已恢复。':'已扣除并重算。仅更新本机，下次编辑、重算或离开前可撤销。');
+        receipt(back?'已撤销，库存和等级已恢复。':'仅本机生效。编辑、重算或离开前可撤销。');
       }catch{
         undo=null;
         set(!back);restoreCosts(oldManual);
@@ -53,9 +118,12 @@ window.Mission=(()=>{
     };
   }
   function receipt(message){
-    const row=el('div',message,'mission-receipt');row.setAttribute('role','status');
+    const row=el('div','','mission-receipt');
+    row.append(el('p',message));
+    let line=message.startsWith('已撤销')?'撤销成功！库存和等级都归位啦！':'补给记录遇到麻烦了，快来核对！';
     if(undo){
       const [level,...items]=undo.changes;
+      line='英雄出击，Lv. '+level.after+' 达成！\n物资已扣，点我可撤销！';
       const summary=el('span','','supply-summary');
       summary.append(el('strong','同步器 Lv. '+level.before+' → '+level.after));
       for(const item of items.slice(3)){
@@ -75,7 +143,7 @@ window.Mission=(()=>{
       };
       row.append(b);
     }
-    document.getElementById('tabResult').prepend(row);row.scrollIntoView({block:'nearest'});
+    desk.post('spend',row,line);
   }
   const number=n=>n.toLocaleString('en-US',{maximumFractionDigits:6});
   const boxIcons={'信用点盒':'box_credit','芯尘盒':'box_core_dust','战斗数据辑盒':'box_battle','成长套组':'box_growth',ark:'mbox_ark',growth:'mbox_30d',challenger:'mbox_challenger'};
@@ -160,5 +228,5 @@ window.Mission=(()=>{
       }catch{return stale()}
     };
   }
-  return {confirm,prepare,saved,offer};
+  return {confirm,prepare,saved,offer,notifyImport:(node,text)=>desk.post("import",node,text)};
 })();
