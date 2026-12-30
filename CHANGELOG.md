@@ -4006,3 +4006,8 @@ R45 已记录该重叠但未改（待用户决定），本轮因 `_verify_mobile
 - 需求：将资源规划、定制模组统计、头像称号和战力洗练一起同步到正式源码。
 - 改动：沿用 V19 完整导航及前三项工具，合入 V21 战力对比、模板和试洗费用。恢复正式存档键，旧洗词条链接直达模拟。嵌入弹窗按父页面可见高度定位，避免窄屏无法返回。模组保留凌晨四点日切。
 - 验证：25 个 Node 测试通过。390、1500 宽度浏览器验证规划保存与计算、模组录入和月历、头像画布、锁定重洗累计 4 颗、旧入口和站内跳转。本地同步，未上线，未实测外部账号导入。
+
+## 2026-12-30 · R143 OCR 预压缩 wasm 兼容 CF Pages 与独立站点上线
+- 需求：WorkBuddy 线上 195 MB 完整包两次上传超时，参照 laplacehub 搭建方式另起独立 CF Pages 站点，内容与 GitHub 版完全一致。
+- 改动：`ocr/engine.js` 增加 wasm gzip 自适应解压（原始 wasm 直接走原逻辑，仅 gzip 时浏览器原生 DecompressionStream 解压）；部署镜像配套 `ocr/vendor/ort-wasm-simd-threaded.jsep.wasm` 预压缩 gzip + `_headers`；新增 `等级计算\工具\发布_cf.py` 闸门发布脚本（HEAD → 镜像 → 25 MiB 闸门 → wrangler）。
+- 验证：CF Pages `https://nikke-level-cn.pages.dev/` 2276 文件上线，16 个关键文件与 GitHub Pages 按 LF 归一逐字节一致，wasm 解压后 MD5 与 GitHub 版一致；真页面 0 报错，OCR 初始化 4198 ms / 字典 18708 条通过；25 个 Node 测试全过。
