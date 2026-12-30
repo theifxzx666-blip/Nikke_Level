@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-30（第 144 轮）
+
+- 需求：原 WorkBuddy 国内节点弃用，改为独立的 `https://nikke-level-cn.pages.dev/`；工具站入口按用户节点分流。
+- 改动：`js/route.js` 的 `SITES.cn.url` 改为 CF Pages 国内站，`currentLine()` 识别 `nikke-level-cn.pages.dev`（保留旧 WorkBuddy 书签兼容），国内线路描述改为「CF Pages 国内站」；`index.html` / `mobile.html` 的 route.js 缓存升 `v=140`；`test_route_logic.js` 断言同步更新（20 项全过）；`README.md`、`docs/DEPLOY.md` 同步。
+- 工具站 `laplacehub.pages.dev`：计算器深链按用户时区选国内节点或 GitHub 线路，不写 `route=` 参数以保留计算器端手动偏好。
+- 验证：GitHub Pages 与 CF Pages 双端均更新；真页面验证国内/海外时区分流命中与 `#hash` 保留。
+
 ## 2026-12-30（第 142 轮）
 
 - 需求：统一拉普拉斯称呼。

@@ -7,10 +7,9 @@
 | 端 | 地址 | 触发方式 |
 |---|---|---|
 | GitHub Pages | https://theifxzx666-blip.github.io/Nikke_Level/ | `git push origin main`，30~60s 生效 |
-| WorkBuddy | https://nikke-level-planner-05574.app.workbuddy.host/?sharecode=KDVGLSKOLN | 在 WorkBuddy 会话里用 sites 能力 deploy（见下） |
+| 国内线路（CF Pages） | https://nikke-level-cn.pages.dev/ | `python 工具\发布_cf.py`（见下） |
 
-WorkBuddy 应用 ID：`wbapp_u4ygqkRXTtEakN3d2ddf6K`（2026-12-30 同步 `10bad1d` / `20261229g` 时新建；镜像目录 `D:\Codex\临时\nikke_level_deploy_20261230`）。
-旧应用 `wbapp_Jf0Q8SP3b2SJ91mSeeDgtL`（`nikke-level-planner-07475...`，内容停在 `9ae35ec`）、`wbapp_Gg6VAj3R43dpJZtGByLF2T`（`nikke-level-planner.app.workbuddy.host`，403 失效）不要再引用；本工作区槽位绑定思凯角色档案，无法覆盖旧计算器应用。
+原 WorkBuddy 镜像（含 `wbapp_u4ygqkRXTtEakN3d2ddf6K` / `wbapp_Jf0Q8SP3b2SJ91mSeeDgtL` / `wbapp_Gg6VAj3R43dpJZtGByLF2T`）自 2026-12-30 起全部弃用：195 MB 完整包两次上传超时；`js/route.js` 的国内节点已改为 `https://nikke-level-cn.pages.dev/`。
 
 ## 推送 GitHub
 

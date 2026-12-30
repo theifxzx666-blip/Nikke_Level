@@ -8,10 +8,10 @@
 
   var SITES = {
     cn: {
-      url: "https://nikke-level-planner-05574.app.workbuddy.host/?sharecode=KDVGLSKOLN",
+      url: "https://nikke-level-cn.pages.dev/",
       label: "国内线路",
       short: "国内",
-      desc: "WorkBuddy 镜像"
+      desc: "CF Pages 国内站"
     },
     gh: {
       url: "https://theifxzx666-blip.github.io/Nikke_Level/",
@@ -37,7 +37,8 @@
   function currentLine() {
     var h = location.hostname || "";
     if (location.protocol === "file:" || h === "localhost" || h === "127.0.0.1" || h === "::1") return "local";
-    if (h.indexOf("workbuddy.host") >= 0) return "cn";
+    if (h === "nikke-level-cn.pages.dev" || h.indexOf(".nikke-level-cn.pages.dev") >= 0) return "cn";
+    if (h.indexOf("workbuddy.host") >= 0) return "cn";   /* 兼容旧镜像书签 */
     if (h.indexOf("github.io") >= 0) return "gh";
     return "other";
   }

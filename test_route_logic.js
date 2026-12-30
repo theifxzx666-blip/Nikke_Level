@@ -38,8 +38,10 @@ function run(opt) {
     setItem: (k, v) => { store["s:" + k] = String(v); }
   };
 
+  const probes = [];
   class Image {
     set src(value) {
+      probes.push(value);
       if (opt.unavailable) return this.onerror();
       this.naturalWidth = this.naturalHeight = 24;
       this.onload();
@@ -70,7 +72,7 @@ function run(opt) {
   } catch (e) {
     return { nav, error: e.message };
   }
-  return { nav };
+  return { nav, probes };
 }
 
 let pass = 0;
@@ -83,16 +85,18 @@ function check(name, cond, detail) {
 console.log("1) GitHub 页 + 自动 + 中国时区 → 跳国内一次");
 let r = run({ host: "theifxzx666-blip.github.io", tz: "Asia/Shanghai", mode: "auto" });
 check("发生一次跳转", r.nav.length === 1, JSON.stringify(r.nav));
-check("目标是国内线路", /workbuddy\.host/.test(r.nav[0] || ""), r.nav[0]);
+check("目标是国内线路", (r.nav[0] || "").indexOf("https://nikke-level-cn.pages.dev/") === 0, r.nav[0]);
+check("不再指向 WorkBuddy", !/workbuddy\.host/.test(r.nav[0] || ""), r.nav[0]);
 check("带 hop=1", /[?&]hop=1/.test(r.nav[0] || ""), r.nav[0]);
-check("sharecode 未被破坏", /sharecode=KDVGLSKOLN/.test(r.nav[0] || ""), r.nav[0]);
+check("带 route=auto", /[?&]route=auto/.test(r.nav[0] || ""), r.nav[0]);
+check("版本探针指向新国内站", (r.probes[0] || "") === "https://nikke-level-cn.pages.dev/assets/mission-139.svg", r.probes[0]);
 
 console.log("2) 国内页 + 自动 + 中国时区 → 绝不跳（防循环核心）");
-r = run({ host: "nikke-level-planner-05574.app.workbuddy.host", tz: "Asia/Shanghai", mode: "auto" });
+r = run({ host: "nikke-level-cn.pages.dev", tz: "Asia/Shanghai", mode: "auto" });
 check("不跳转", r.nav.length === 0, JSON.stringify(r.nav));
 
 console.log("3) 国内页 + 自动 + 海外时区 → 切至 GitHub");
-r = run({ host: "nikke-level-planner-05574.app.workbuddy.host", tz: "America/Los_Angeles", mode: "auto" });
+r = run({ host: "nikke-level-cn.pages.dev", tz: "America/Los_Angeles", mode: "auto" });
 check("自动切回并传递偏好", /github.io.*route=auto/.test(r.nav[0]), JSON.stringify(r.nav));
 
 check("保留锚点", r.nav[0]?.endsWith("#planner"), r.nav[0]);
@@ -112,7 +116,7 @@ check("跳一次", r.nav.length === 1, JSON.stringify(r.nav));
 check("带 route=cn", /[?&]route=cn/.test(r.nav[0] || ""), r.nav[0]);
 
 console.log("7) 国内页 + 手动选 GitHub → 允许跳回（用户明确选择）");
-r = run({ host: "nikke-level-planner-05574.app.workbuddy.host", tz: "Asia/Shanghai", mode: "gh" });
+r = run({ host: "nikke-level-cn.pages.dev", tz: "Asia/Shanghai", mode: "gh" });
 check("跳一次", r.nav.length === 1, JSON.stringify(r.nav));
 check("目标 GitHub", /github\.io/.test(r.nav[0] || ""), r.nav[0]);
 
@@ -125,6 +129,10 @@ check("慢线或版本不一致留在原站", !r.error && !r.nav.length, r.error
 console.log("9) 本地环境 → 永不跳");
 r = run({ host: "localhost", protocol: "http:", tz: "Asia/Shanghai", mode: "auto" });
 check("不跳", r.nav.length === 0, JSON.stringify(r.nav));
+
+console.log("10) 旧 WorkBuddy 域名仍识别为国内线路（兼容书签）");
+r = run({ host: "nikke-level-planner-05574.app.workbuddy.host", tz: "Asia/Shanghai", mode: "auto" });
+check("不跳转", r.nav.length === 0, JSON.stringify(r.nav));
 
 console.log("\n" + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);
