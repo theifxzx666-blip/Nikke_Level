@@ -1045,7 +1045,12 @@
         if (!setLocalObject(f, remote)) { tip("本地写入失败，未同步"); return; }
         location.reload();
       } catch (e) { if (safe()) { lastCheck = 0; tip("无法检查云端规划，已保留本地"); } }
-      finally { if (checkingUser === uid) checkingUser = null; }
+      finally {
+        if (checkingUser === uid) {
+          checkingUser = null;
+          window.dispatchEvent(new Event("nikke:plannerChecked"));
+        }
+      }
     }, 0);
   }
 

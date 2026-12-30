@@ -24,9 +24,13 @@
   #tapCard .tap-auto{display:flex;flex-direction:row;align-items:flex-start;gap:7px;margin:12px 0;font-size:12px}
   #tapCard #tapAuto{appearance:auto;accent-color:#1559c6;flex:none;width:18px;height:18px;min-height:0;min-width:0;padding:0;margin:1px 0 0;box-shadow:none}
   #tapCard p{margin:10px 0;overflow-wrap:anywhere}
+  #tapCard details{margin:12px 0;padding:10px;background:#fff;border:1px solid #84a9da;border-radius:10px}
+  #tapCard summary{cursor:pointer;color:#104da9;font-weight:800}
+  #tapCard textarea{box-sizing:border-box;width:100%;padding:10px;border:2px dashed #4980c8;border-radius:8px;font:600 15px system-ui;color:#123465}
   </style><header>TapID / 国服档案<button aria-label="关闭">×</button></header>
   <p id="tapWho"></p><section><input aria-label="TapID" inputmode="numeric" maxlength="18" placeholder="输入 TapID"><button id="tapRead">绑定并读取</button></section>
-  <p role="status" aria-live="polite"></p><section><button class="alt" id="tapCloud">同步云端档案</button><button id="tapApply">填入同步器与基地</button><button class="alt" id="tapDrop">解绑</button><button class="alt" id="tapLogin">登录账号</button></section>
+  <div id="tapDiff" style="padding:9px 12px;background:white;border-left:5px solid #ffda36;font-weight:700;border-radius:6px;white-space:pre-line"></div><p role="status" aria-live="polite"></p><section><button class="alt" id="tapCloud">同步云端档案</button><button id="tapApply">填入同步器与基地</button><button class="alt" id="tapDrop">解绑</button><button class="alt" id="tapLogin">登录账号</button></section>
+  <details><summary>助手离线？粘贴官网资料</summary><p>小伙子，在游戏主页打开个人资料，复制包含「同步器等级」和「防御前哨基地等级」的正文。只在本机提取这两项，不要粘贴登录链接。</p><textarea rows="2" autocomplete="off" spellcheck="false" aria-label="官网资料正文" placeholder="在这里粘贴正文，自动预览"></textarea></details>
   <label class="tap-auto"><input type="checkbox" id="tapAuto">登录后自动获取并填入等级，前台每 5 分钟刷新</label><article></article><small>云端档案可跨设备查看；获取最新数据需本机助手在线。自动填入只更新国服同步器和基地，保留手动修改和更高等级。保管箱显示采集时的容量，绑定仅关联公开资料。</small>`;
   const q=s=>dialog.querySelector(s), input=q('input'), status=q('[role=status]');
   let account, profile, cloudRow=null, pending=false, epoch=0, busy=false, paused=false;
@@ -61,13 +65,16 @@
     entry.dataset.cloudUpdate=String(pending);
     q('#tapWho').textContent=(account==='guest'?'仅保存在此浏览器':window.__nikkeSync?.user()?.email||'已登录')+
       (profile?' · 采集于 '+new Date(profile.time).toLocaleString():'');
+    const level=document.getElementById('f_current')?.value,base=document.getElementById('f_base')?.value;
+    q('#tapDiff').hidden=!profile;
+    if(profile)q('#tapDiff').textContent='本机　同步器 '+(level||'—')+'　基地 '+(base||'—')+'\n档案　同步器 '+profile.values[1]+'　基地 '+profile.values[6];
     input.disabled=busy||!!profile;
     q('#tapRead').textContent=profile?'获取最新数据':'绑定并读取';
     q('#tapRead').disabled=busy||checking||pending;
     q('#tapCloud').hidden=account==='guest';q('#tapCloud').disabled=busy||checking;
     q('#tapCloud').textContent=pending?'同步云端更新':'检查云端档案';
     q('#tapLogin').hidden=account!=='guest';q('#tapAuto').disabled=busy||!profile;
-    for(const b of [q('#tapApply'),q('#tapDrop')]){b.hidden=!profile;b.disabled=busy||checking||(b.id==='tapDrop'&&pending)}
+    for(const b of [q('#tapApply'),q('#tapDrop')]){b.hidden=!profile;b.disabled=busy||checking||pending}
     q('article').replaceChildren();
     if(profile){
       input.value=profile.id;
@@ -171,7 +178,26 @@
     if(account!=='guest'&&(!checked||Date.now()-lastCheck>60000)&&!await checkCloud(false))return;
     if(!pending&&!checking&&!busy)return update(false,true);
   }
-  let edits=0;
+  let edits=0,waiting=null;
+  window.addEventListener('nikke:plannerChecked',()=>{if(waiting)fillWhenReady(waiting)});
+  function fillWhenReady(job){
+    const {e,version,raw,p,fresh}=job;
+    if(waiting===job)waiting=null;
+    if(!current(e)||!p||profile!==p||paused||pending||busy||!q('#tapAuto').checked)return;
+    if(edits!==version||raw!==localStorage.nikke_planner_form_v1)return render('表单已变化，未自动覆盖。请核对后手动填入。');
+    if(!window.NikkePlannerInventory||!window.__nikkeSync?.plannerReady?.()){
+      waiting=job;
+      if(!window.NikkePlannerInventory&&(job.tries=(job.tries||0)+1)<60)setTimeout(()=>{if(waiting===job)fillWhenReady(job)},500);
+      return render('档案已读取，等待账号规划核对。保留本机时请手动填入。');
+    }
+    let saved;
+    try{saved=raw?JSON.parse(raw):null}catch{return render('本机存档异常，未自动覆盖。')}
+    if(saved&&(saved.server!=='cn'||+saved.current>p.values[1]||+saved.base>p.values[6]))
+      return render('本机等级更高或区服不匹配，未自动覆盖。');
+    if(!fresh&&Date.now()-p.time>300000)return render('未取得实时数据，当前为旧档案。请检查本机助手，核对采集时间后可手动填入。');
+    if(!fresh&&saved&&Date.parse(saved.saved_at+'T'+saved.capture_time)>=p.time)return render('本机录入时间较新，已保留。');
+    applyProfile(true);
+  }
   document.addEventListener('input',ev=>{if(ev.isTrusted&&ev.target.closest('#formSection'))edits++},true);
   async function refresh(){
     const e=epoch,version=edits,raw=localStorage.nikke_planner_form_v1,before=localStorage.getItem(key());
@@ -185,35 +211,53 @@
     if(!profile||pending)return;
     const fresh=await autoUpdate();
     if(!current(e)||!profile||busy||checking||pending||paused||!q('#tapAuto').checked)return;
-    for(let i=0;i<50&&current(e)&&(!window.NikkePlannerInventory||!window.__nikkeSync?.plannerReady?.());i++)await new Promise(resolve=>setTimeout(resolve,100));
-    if(!current(e)||!profile||paused||!window.NikkePlannerInventory||!window.__nikkeSync?.plannerReady?.()||!q('#tapAuto').checked||pending||busy||edits!==version||raw!==localStorage.nikke_planner_form_v1)return;
-    let saved;
-    try{saved=raw?JSON.parse(raw):null}catch{return}
-    if(saved&&(saved.server!=='cn'||+saved.current>profile.values[1]||+saved.base>profile.values[6]||
-        (!fresh&&Date.parse(saved.saved_at+'T'+saved.capture_time)>=profile.time)))return;
-    applyProfile(true);
+    fillWhenReady({e,version,raw,p:profile,fresh});
   }
   q('header button').onclick=()=>dialog.close();
   q('#tapLogin').onclick=()=>{if(window.__nikkeSync){dialog.close();window.__nikkeSync.open()}else render('账号服务尚未就绪')};
   q('#tapRead').onclick=async()=>{
-    const e=epoch,version=edits,bound=!!profile,raw=localStorage.nikke_planner_form_v1;
-    if(await update()&&current(e)&&!bound&&raw===localStorage.nikke_planner_form_v1&&edits===version&&q('#tapAuto').checked&&window.__nikkeSync?.plannerReady?.())applyProfile(true);
+    const e=epoch,version=edits,raw=localStorage.nikke_planner_form_v1;
+    if(await update()&&current(e)&&account!=='guest')fillWhenReady({e,version,raw,p:profile,fresh:true});
   };
   q('#tapCloud').onclick=download;
   q('#tapAuto').onchange=()=>{try{localStorage.setItem(autoKey(),q('#tapAuto').checked?'yes':'no');paused=false;refresh()}catch{q('#tapAuto').checked=false;render('自动获取偏好保存失败')}};
   q('#tapDrop').onclick=async()=>{const e=epoch;if(await Mission.confirm('解除绑定','解除当前 TapID 绑定？已填入的等级会保留。','解除绑定')&&current(e))update(true)};
-  q('#tapApply').onclick=()=>applyProfile(false);
-  function applyProfile(automatic){
-    if(!profile||busy||!current(epoch))return;
+  q('#tapApply').onclick=async()=>{
+    const e=epoch,p=profile;
+    if(!p||pending||busy)return;
+    if(Date.now()-p.time>300000||+document.getElementById('f_current')?.value>p.values[1]||+document.getElementById('f_base')?.value>p.values[6]){
+      if(!await Mission.confirm('核对历史档案','采集于 '+new Date(p.time).toLocaleString()+'，将填入同步器 '+p.values[1]+'、基地 '+p.values[6]+'。可能覆盖较新的等级。','确认填入','保留本机'))return;
+    }
+    if(current(e)&&p===profile&&!pending){waiting=null;applyProfile(false)}
+  };
+  const paste=q('textarea');
+  paste.addEventListener('input',async()=>{
+    const text=paste.value.trim();
+    if(!text)return;
+    paste.value='';
+    if(/https?:|tokenlink/i.test(text))return render('请复制官网页面上的文字，不要复制网址。');
+    if(busy||checking)return render('档案正在刷新，请稍后再粘贴。');
+    const sync=text.match(/同步器等级\s*[:：]?\s*(?:LV\.?\s*)?(?:(?:\d+\s+){2}(\d+)(?=\s|$)|(\d+)(?=\s|$))/i);
+    const base=text.match(/防御前哨基地等级\s*[:：]?\s*(?:LV\.?\s*)?(\d+)(?=\s|$)/i);
+    const x=Number(sync?.[1]||sync?.[2]),y=Number(base?.[1]);
+    if(!x||!y||x<200||x>1401||!window.NikkeOutpost?.incomeForLevel(y,true)||text.split('同步器等级').length!==2||text.split('防御前哨基地等级').length!==2)
+      return render('未读到一组有效等级，请检查官网是否已登录、数字是否完整。');
+    const e=epoch,raw=localStorage.nikke_planner_form_v1;
+    if(!await Mission.confirm('官网资料 · 核对等级','同步器  '+document.getElementById('f_current').value+' → '+x+'\n基地  '+document.getElementById('f_base').value+' → '+y+'\n只修改本机表单，不更改 Tap 绑定。','确认填入','取消'))return;
+    if(!current(e)||busy||raw!==localStorage.nikke_planner_form_v1)return render('账号或库存已变化，请重新核对。');
+    waiting=null;
+    applyProfile(false,x,y);
+  });
+  function applyProfile(automatic,x=profile?.values[1],y=profile?.values[6]){
+    if(!x||busy||!current(epoch))return;
     if((document.querySelector('#v11Srv')?.value||localStorage.nikke_planner_server||'cn')!=='cn')return render('请先切换到国服');
     const [a,b]=['current','base'].map(k=>document.getElementById('f_'+k));
-    const x=profile.values[1],y=profile.values[6];
     if(!a||!b||!window.NikkePlannerInventory)return render('计算器尚未就绪');
     if(x<200||x>1401||!y||!window.NikkeOutpost?.incomeForLevel(y,true))return render('档案等级超出计算表范围，请手动核对。');
-    if(automatic&&Date.now()-profile.time>300000)return;
-    if(automatic&&+a.value===x&&+b.value===y)return;
+    if(automatic&&Date.now()-profile.time>300000)return render('档案超过 5 分钟，核对采集时间后可手动填入。');
+    if(automatic&&+a.value===x&&+b.value===y)return render('表单与档案等级一致。');
     if(automatic&&localStorage.nikke_planner_form_v1&&(+a.value>x||+b.value>y))return;
-    if(automatic&&document.querySelector('.mission-receipt button'))return;
+    if(automatic&&document.querySelector('.mission-receipt button'))return render('本次扣除仍可撤销，暂不覆盖库存。');
     const before=[a.value,b.value];
     try{
       a.value=x;b.value=y;b.dispatchEvent(new Event('change',{bubbles:true}));
@@ -224,8 +268,7 @@
   };
   entry.onclick=async()=>{
     dialog.showModal();
-    if(uid()!==account)await switchAccount();else await checkCloud(false);
-    autoUpdate();
+    if(uid()!==account)await switchAccount();else await refresh();
   };
   function init(){
     document.body.append(dialog);window.NikkeTapEntry=entry;
