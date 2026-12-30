@@ -9,7 +9,7 @@
     'small14|2026-11-04': 'TRUE FLAVOR 真味心意',
     'large21|2026-11-18': 'GODDESS FALL 女神陨落',
     'large21map|2026-12-02': 'COINS IN RUSH 金币追逐战',   /* R112：21 天带地图大活动（官方 12-02 04:00 ~ 12-23 03:59） */
-    'large21|2026-12-16': 'ICE DRAGON SAGA 冰龙传奇',
+    'large21map|2026-12-16': 'ICE DRAGON SAGA 冰龙传奇',
     'large21|2026-12-30': 'ARK GUARDIAN 方舟守护者',   /* 官方 12-30 04:00 ~ 01-20 03:59，21 天无地图 */
     'small14|2027-01-06': 'Arcane Archive 秘密档案',
     'small14|2027-01-13': 'SIN EDITOR 罪孽编者',
@@ -528,6 +528,12 @@
     getTemplates: getTemplates,
     templateList: templateList,
     activityName: activityName,
+    presets: function () {
+      return Object.keys(EVENT_NAMES).map(function (entry) {
+        var parts = entry.split("|");
+        return {template:parts[0],start_date:parts[1]};
+      });
+    },
     /* 引擎移植（node 侧测试可直接调用） */
     instantiate: instantiate,
     instantiateWithEnd: instantiateWithEnd,

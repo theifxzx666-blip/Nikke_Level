@@ -302,7 +302,7 @@
     { tpl: 'small14', date: '2026-11-04' },
     { tpl: 'large21', date: '2026-11-18' },
     { tpl: 'large21map', date: '2026-12-02' },   /* R112：拆包 EventField 82500 = febg_coinrush_002，带地图，21 天 */
-    { tpl: 'large21', date: '2026-12-16' },
+    { tpl: 'large21map', date: '2026-12-16' },
     { tpl: 'large21', date: '2026-12-30' },      /* 21 天无地图，官方已定 */
     { tpl: 'small14', date: '2027-01-06' },      /* 14 天小活动 */
     { tpl: 'small14', date: '2027-01-13' },      /* 14 天小活动 */
@@ -323,6 +323,10 @@
     }
     Array.prototype.forEach.call(document.querySelectorAll('#eventRows .event-row'), function (row, i) {
       var s = SEED_EVENTS[i]; if (!s) return;
+      delete row.dataset.custom;
+      row.querySelectorAll('input,select,button').forEach(function(el){el.disabled=true;});
+      var lock = row.querySelector('.ev-del');
+      lock.textContent = '◆'; lock.title = '预置活动 · 只读'; lock.setAttribute('aria-label',lock.title);
       var sel = row.querySelector('.ev-template');
       if (sel && sel.value !== s.tpl) {
         sel.value = s.tpl;

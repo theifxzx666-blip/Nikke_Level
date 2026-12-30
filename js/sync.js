@@ -598,7 +598,7 @@
     return (r.data && r.data[0]) || null;
   }
   function uploadOne(f, record, explicit) {
-    if (isPlanner(f) && declinedUser === curUser.id && !explicit) {
+    if (isPlanner(f) && (declinedUser === curUser.id || checkingUser === curUser.id || !lastCheck) && !explicit) {
       return Promise.resolve({error:{message:"已保留云端存档。如需替换，请在账号面板手动上传。"}});
     }
     return supabase.from("sync_data").upsert({
@@ -623,7 +623,7 @@
     for (i = 0; i < states.length; i++) {
       var s = states[i];
       var cloudAt = s.ok ? (s.cloud ? s.cloud.updated_at : null) : "unknown";
-      html += feaCard(s.f.id, s.f.name, s.loc, cloudAt, s.bak);
+      html += feaCard(s.f.id, s.f.name, s.loc, cloudAt, s.bak, s.cloud?.data_json);
       if (s.ok && s.cloud === null && s.loc) {
         // 核心需求：云端无 → 不覆盖本地，提示上传
         html += '<div class="nk-empty" data-for="' + s.f.id + '">云端尚无该功能数据。当前页面已保留，不会覆盖。请点「上传本地」同步。</div>';
@@ -644,11 +644,15 @@
     }
   }
 
-  function feaCard(fid, name, local, cloudAt, bakCount) {
+  function feaCard(fid, name, local, cloudAt, bakCount, remote) {
+    function stat(data) {
+      return data ? "Lv. " + data.current + " · 基地 " + data.base + " · " + (saveTime(data)||"录入时间未知") : "暂无存档";
+    }
+    var detail = fid === "planner" ? '<div class="nk-compare">本机　' + esc(stat(parseSafe(getLocal(FEATURES[0])))) + '<br>云端　' + (cloudAt==="unknown"?"检查失败":esc(stat(remote))) + '</div>' : "";
     var cloudText = cloudAt === "unknown" ? "未知（检查失败）" : (cloudAt ? fmtTime(cloudAt) : "无");
     var bak = Number(bakCount) || 0;
     return '<div class="nk-fea" data-fid="' + fid + '">' +
-      '<h4>' + esc(name) + '</h4>' +
+      '<h4>' + esc(name) + '</h4>' + detail +
       '<div class="nk-stat"><span>本地：' + (local ? "有数据" : "无数据") + '</span>' +
       '<span>云端：' + cloudText + "</span></div>" +
       (bak ? '<div class="nk-stat"><span>覆盖前备份：' + bak + ' 份</span>'
@@ -676,7 +680,7 @@
             if (!baks.length) { tip("本机没有可恢复的备份"); return; }
             var b = baks[0];
             var curObj0 = parseSafe(getLocal(f));
-            var okGo = window.confirm(
+            var okGo = await syncConfirm(
               "用本机备份覆盖当前数据？\n\n"
               + "备份时间：" + fmtTime(b.at) + "\n备份内容：" + summarize(f, b.data) + "\n\n"
               + "当前内容：" + (curObj0 ? summarize(f, curObj0) : "（无数据）")
@@ -697,7 +701,7 @@
             if (f.id === "mod_stats_qq" && cloud && cloud.data_json) {
               var lc = recCounts(obj), cc = recCounts(cloud.data_json);
               if (cc.total > lc.total) {
-                var goUpRec = window.confirm(
+                var goUpRec = await syncConfirm(
                   "云端记录比本地多，继续上传会删掉云端多出来的部分：\n\n"
                   + "云端：国服 " + cc.cn + " 条 / 国际服 " + cc.global + " 条\n"
                   + "本地：国服 " + lc.cn + " 条 / 国际服 " + lc.global + " 条\n\n"
@@ -710,16 +714,16 @@
             if (cloud && cloud.updated_at && isPlanner(f)) {
               var cloudSaved = String((cloud.data_json && cloud.data_json.saved_at) || "");
               var localSaved = String(obj.saved_at || "");
-              if (cloudSaved && localSaved && cloudSaved > localSaved) {
-                var goUp = window.confirm(
-                  "云端存档的数据日期（" + cloudSaved + "）比本地（" + localSaved + "）更新。\n\n"
+              if (ahead(cloud.data_json,obj)) {
+                var goUp = await syncConfirm(
+                  "云端 Lv." + cloud.data_json.current + " · " + (saveTime(cloud.data_json)||cloudSaved) + "，本机 Lv." + obj.current + " · " + (saveTime(obj)||localSaved) + "。\n\n"
                   + "继续上传会用本地数据覆盖云端，确定吗？\n（点「取消」可先改用「用云端覆盖」把云端拉下来）");
                 if (!goUp) { return; }
               }
             }
             var r = await uploadOne(f, obj, true);
             if (r.error) throw r.error;
-            if (isPlanner(f)) declinedUser = null;
+            if (isPlanner(f)) { declinedUser = null; declinedRevision = ""; }
             tip("「" + f.name + "」已上传到云端");
           } else {
             if (!isOk) { tip("云端状态未知，暂不可下载"); return; }
@@ -983,30 +987,53 @@
     var date = new Date(iso + "Z");
     return isFinite(+date) && date.toISOString().slice(0,19) === iso ? iso.replace("T"," ") : "";
   }
-  var checkedUser = null, editVersion = 0, declinedUser = null;
-  document.addEventListener("input", function (event) { if (event.isTrusted) editVersion++; }, true);
+  var checkedUser = null, editVersion = 0, declinedUser = null, checkingUser = null, lastCheck = 0, declinedRevision = "";
+  function syncConfirm(text) {
+    return window.Mission ? Mission.confirm("同步前核对",text,"确认覆盖","取消") : window.confirm(text);
+  }
+  function ahead(remote, local) {
+    if (!remote || !(Number(remote.current)>0)) return false;
+    return !local || Number(remote.current)>Number(local.current) ||
+      !!(saveTime(remote) && saveTime(remote)>saveTime(local));
+  }
+  function recheck(){
+    if (!document.hidden && curUser && !checkingUser && Date.now()-lastCheck>30000) {
+      checkedUser = null;
+      checkNewer();
+    }
+  }
+  window.addEventListener("focus", recheck);
+  window.addEventListener("online", recheck);
+  document.addEventListener("visibilitychange", recheck);
+  setInterval(recheck, 300000);
+  document.addEventListener("input", function (event) { if (event.isTrusted && event.target.closest("#formSection")) editVersion++; }, true);
   function checkNewer() {
-    if (!curUser) { checkedUser = null; return; }
+    if (!curUser) { checkedUser = checkingUser = null; declinedRevision = ""; return; }
     if (checkedUser === curUser.id) return;
-    var uid = checkedUser = curUser.id, f = FEATURES[0], raw = getLocal(f);
+    var uid = checkingUser = checkedUser = curUser.id, f = FEATURES[0], raw = getLocal(f);
+    lastCheck = Date.now();
     var edits = editVersion, local = parseSafe(raw);
     function safe() {
       return curUser && curUser.id === uid && getLocal(f) === raw && edits === editVersion;
     }
     setTimeout(async function () {
-      if (!safe()) return;
       try {
+        if (!safe()) { if (curUser?.id===uid) lastCheck=0; return; }
         var row = await serverRow(f.id), remote = row && row.data_json;
         var newer = saveTime(remote), older = saveTime(local);
-        if (!safe() || !newer || (raw && (!older || newer <= older))) return;
+        if (!safe()) { if (curUser?.id===uid) lastCheck=0; return; }
+        if (!ahead(remote,local)) return;
+        var revision = JSON.stringify([uid,row.updated_at,remote.current,newer]);
+        if (revision === declinedRevision) return;
         var srv = localStorage.getItem("nikke_planner_server") || (local && local.server) || "cn";
         if (!["cn","intl"].includes(srv) || remote.server !== srv || (local && local.server !== srv)) return;
         if (!(Number(remote._schema || 1) <= schemaSupport()) || !Number(remote.current) || !Number(remote.base)) return;
         var prompt = (curUser.email || uid) + " · " + (srv === "cn" ? "国服" : "国际服") +
-          "资源规划\n本地：" + (older || "暂无存档") + "\n云端：" + newer +
+          "资源规划\n本地：" + (local ? "Lv. "+local.current+" · "+(older||"时间未知") : "暂无存档") + "\n云端：Lv. " + remote.current + " · " + (newer||"时间未知") +
           "\n同步器 " + remote.current + " · 基地 " + remote.base +
           "\n\n同步整份云端规划到本机并刷新？已有存档会先备份。取消则保留本地。";
-        if (!window.confirm(prompt)) { declinedUser = uid; return; }
+        declinedUser = uid;
+        if (!await (window.Mission ? Mission.confirm("云端规划有更新",prompt,"同步并刷新","保留本机") : window.confirm(prompt))) { declinedRevision = revision; return; }
         if (!safe()) return;
         var latest = await serverRow(f.id);
         if (!safe() || !latest || latest.updated_at !== row.updated_at ||
@@ -1017,7 +1044,8 @@
         if (local && !pushBackup(f, local)) { tip("本地备份失败，未同步"); return; }
         if (!setLocalObject(f, remote)) { tip("本地写入失败，未同步"); return; }
         location.reload();
-      } catch (e) { if (safe()) tip("无法检查云端规划，已保留本地"); }
+      } catch (e) { if (safe()) { lastCheck = 0; tip("无法检查云端规划，已保留本地"); } }
+      finally { if (checkingUser === uid) checkingUser = null; }
     }, 0);
   }
 
@@ -1106,6 +1134,7 @@
   /* 暴露给同源 iframe 复用账号同步能力（定制模组统计页 / 战力计算Beta 等）；
      放在 init 之前，不依赖初始化是否成功。 */
   window.__nikkeSync = {
+    plannerReady: function () { return !!curUser && checkedUser === curUser.id && !checkingUser && declinedUser !== curUser.id && !!lastCheck; },
     open: function (focusFid) { open(focusFid); },
     close: close,
     status: status,

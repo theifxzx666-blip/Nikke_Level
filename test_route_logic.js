@@ -5,7 +5,7 @@
  *
  * 覆盖的正是上次翻车的点：
  *   · GitHub 页 → 国内：允许跳，且只跳一次
- *   · 国内页 → GitHub：自动模式下永不发生（方向保护）
+ *   · 国内页 → GitHub：海外时区自动回到 GitHub
  *   · 跳转后 15 秒冷却：sessionStorage 记时间戳，清 URL 也不丢
  */
 const fs = require("fs");
@@ -24,7 +24,7 @@ function run(opt) {
   const location = {
     protocol: opt.protocol || "https:",
     hostname: opt.host,
-    search: opt.search || "",
+    hash: "#planner", search: opt.search || "",
     href: "https://" + opt.host + "/" + (opt.search || ""),
     replace: (u) => nav.push(u)
   };
@@ -38,6 +38,13 @@ function run(opt) {
     setItem: (k, v) => { store["s:" + k] = String(v); }
   };
 
+  class Image {
+    set src(value) {
+      if (opt.unavailable) return this.onerror();
+      this.naturalWidth = this.naturalHeight = 24;
+      this.onload();
+    }
+  }
   const document = {
     readyState: "loading",              // 卡在 loading，让 UI 阶段不执行
     addEventListener() {},
@@ -49,7 +56,7 @@ function run(opt) {
   };
 
   const ctx = {
-    location, localStorage, sessionStorage, document,
+    location, localStorage, sessionStorage, document, Image, setTimeout() {},
     window: {},
     history: { replaceState() {} },
     URL,
@@ -84,10 +91,13 @@ console.log("2) 国内页 + 自动 + 中国时区 → 绝不跳（防循环核�
 r = run({ host: "nikke-level-planner-05574.app.workbuddy.host", tz: "Asia/Shanghai", mode: "auto" });
 check("不跳转", r.nav.length === 0, JSON.stringify(r.nav));
 
-console.log("3) 国内页 + 自动 + 海外时区 → 仍不跳（方向保护）");
+console.log("3) 国内页 + 自动 + 海外时区 → 切至 GitHub");
 r = run({ host: "nikke-level-planner-05574.app.workbuddy.host", tz: "America/Los_Angeles", mode: "auto" });
-check("不跳转", r.nav.length === 0, JSON.stringify(r.nav));
+check("自动切回并传递偏好", /github.io.*route=auto/.test(r.nav[0]), JSON.stringify(r.nav));
 
+check("保留锚点", r.nav[0]?.endsWith("#planner"), r.nav[0]);
+r = run({host:"theifxzx666-blip.github.io",tz:"Asia/Shanghai",search:"?hop=1&route=auto"});
+check("落地不反跳", !r.nav.length, r.nav);
 console.log("4) GitHub 页 + 2 秒前刚跳过 → 冷却期内不跳");
 r = run({ host: "theifxzx666-blip.github.io", tz: "Asia/Shanghai", mode: "auto", hopAgo: 2000 });
 check("不跳转", r.nav.length === 0, JSON.stringify(r.nav));
@@ -110,6 +120,8 @@ console.log("8) 海外 + GitHub + 自动 → 不跳");
 r = run({ host: "theifxzx666-blip.github.io", tz: "Europe/London", mode: "auto" });
 check("不跳", r.nav.length === 0, JSON.stringify(r.nav));
 
+r = run({ host:"theifxzx666-blip.github.io",tz:"Asia/Shanghai",unavailable:true });
+check("慢线或版本不一致留在原站", !r.error && !r.nav.length, r.error);
 console.log("9) 本地环境 → 永不跳");
 r = run({ host: "localhost", protocol: "http:", tz: "Asia/Shanghai", mode: "auto" });
 check("不跳", r.nav.length === 0, JSON.stringify(r.nav));

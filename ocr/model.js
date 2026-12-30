@@ -184,11 +184,14 @@
     const color=colorLabels[e.color],a=e.iconScores||[],icon=a[0]?.label===c.label&&a[0].score>=.78&&a[0].score-a[1]?.score>=.08;
     return color===c.label||icon?{level:'high',reason:'箱型、小时和多次读数一致'}:review('箱型需复核');
   }
-  function bulk(candidates){
+  function bulk(candidates,includeReview=false){
     const groups=observations(candidates),ids=[],selected=new Set(candidates.filter(c=>c.selected).map(target).filter(Boolean));
     for(const [key,group] of groups){
       if(selected.has(key)||group.conflict)continue;
-      const c=group.items.find(c=>confidence(c).level==='high');if(c)ids.push(c.id);
+      const c=group.items.find(c=>{
+        if(!includeReview)return confidence(c).level==='high';
+        try{return selection([{...c,selected:true}]).length===1}catch{return false}
+      });if(c)ids.push(c.id);
     }
     return ids;
   }

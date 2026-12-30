@@ -1,16 +1,4 @@
-/* route.js — 双线路访问（自动 / 国内 / GitHub）
- *
- * 执行时机：放在 <head> 末尾。首屏渲染之前用「系统时区」同步判定该走哪条线，
- * 需要切就立刻 location.replace —— 用户只会看到目标页一次加载，没有中间白屏。
- *
- * 三条硬规则（2026-11-27 19:50 重构；此前版本造成过两页互跳的死循环）：
- *   1) 自动模式只做单向：GitHub → 国内。国内页永不自动跳回，从物理上杜绝互跳
- *   2) 跳转后 15 秒内不再自动跳。时间戳写 sessionStorage，清 URL / reload 都不丢
- *   3) 不做跨域存档迁移、不 reload。上一版用 #carry= + reload 搬存档，
- *      而 reload 又制造了一次「无 hop 标记」的判定，正是死循环的放大器
- *
- * 依赖：无。不引第三方库，不做网络探测（探测要 1~2 秒，与「无感」互斥）。
- */
+/* 自动按地区双向选择。跨域显式携带偏好，落地标记与冷却分别防止反跳。 */
 (function () {
   "use strict";
 
@@ -120,25 +108,46 @@
     cleanQuery("route");
   }
 
-  var state = { cur: currentLine(), mode: readMode() };
+  var state = { cur: currentLine(), mode: ["auto","cn","gh"].includes(qs.route) ? qs.route : readMode() };
 
   function earlyTarget() {
     if (dry) return "";
     if (state.cur !== "gh" && state.cur !== "cn") return "";
     var want = state.mode === "auto" ? (tzIsCN() ? "cn" : "gh") : state.mode;
     if (want === state.cur) return "";
-    // 自动模式只单向：GitHub → 国内（反向自动跳就是死循环的来源）
-    if (state.mode === "auto" && !(state.cur === "gh" && want === "cn")) return "";
-    if (hoppedRecently()) return "";
+    if (qs.hop === "1" || (!qs.route && hoppedRecently())) return "";
     return want;
   }
 
-  var jump = earlyTarget();
-  if (jump) {
-    markHop();
-    location.replace(siteUrl(jump, { hop: 1, route: state.mode !== "auto" ? state.mode : "" }));
-    return;   // 页面即将离开，不再注入 UI
+  // 镜像分批上线。只有同版本的徽标能在限定时间内加载才自动切换。
+  var routeHint = "", probeId = 0;
+  function routeTo(line) {
+    var ticket = ++probeId;
+    function go() {
+      markHop();
+      location.replace(siteUrl(line, { hop: 1, route: state.mode }));
+    }
+    if (state.mode !== "auto") return go();
+    var img = new Image(), start = Date.now();
+    routeHint = "正在检查目标线路版本与响应速度…";
+    function finish(ok) {
+      if (ticket !== probeId) return;
+      probeId++;
+      if (ok && Date.now()-start < 1800) return go();
+      routeHint = "目标线路版本未同步或响应慢，已保留当前线路。";
+      paint();
+    }
+    img.onload = function () { finish(img.naturalWidth === 24 && img.naturalHeight === 24); };
+    img.onerror = function () { finish(false); };
+    setTimeout(function () { finish(false); }, 1800);
+    img.src = SITES[line].url.replace(/(\?|$)/, "assets/mission-139.svg$1");
   }
+  var jump = earlyTarget();
+  if (jump) routeTo(jump);
+  // 异步检查期间开始操作就留在本页，避免跳走丢掉刚录入的值。
+  function cancelProbe() { probeId++; if (routeHint.includes("正在")) routeHint = ""; }
+  document.addEventListener("pointerdown", cancelProbe, true);
+  document.addEventListener("keydown", cancelProbe, true);
 
   /* ---------------- 阶段 2：UI（手动切换） ---------------- */
 
@@ -183,15 +192,10 @@
     var foot = document.getElementById("nkRouteFoot");
     if (!labelText) return;
 
-    var mobile = document.body.classList.contains("m-body");
     var curName = SITES[state.cur] ? SITES[state.cur].short : "本地";
 
     if (state.mode === "auto") {
-      var want = (state.cur === "gh" || state.cur === "cn") ? (tzIsCN() ? "cn" : "gh") : "";
-      var hint = (want && want !== state.cur && SITES[want]) ? SITES[want].short : "";
-      labelText.textContent = mobile
-        ? (hint ? "自动·" + hint : "自动")
-        : "自动" + (hint ? "（建议" + hint + "）" : "");
+      labelText.textContent = "智选 · " + curName;
     } else {
       labelText.textContent = SITES[state.mode] ? SITES[state.mode].short : state.mode;
     }
@@ -205,7 +209,7 @@
     if (foot) {
       if (state.cur === "local") foot.textContent = "本地环境，不参与线路切换。";
       else if (state.cur === "other") foot.textContent = "当前域名未登记，可手动选择线路。";
-      else if (state.mode === "auto") foot.textContent = "按系统时区自动选择，只在「GitHub → 国内」方向自动切。";
+      else if (state.mode === "auto") foot.textContent = routeHint || "按时区双向选择。切换前请同步，两站本地库存独立。";
       else foot.textContent = "已记住你的选择。两条线路的本地存档各自独立。";
     }
   }
@@ -235,7 +239,7 @@
       '</button>' +
       '<div id="nkRoutePanel" hidden>' +
         '<div class="nk-head">访问线路<b id="nkRouteNow"></b></div>' +
-        '<button type="button" class="nk-opt" data-m="auto" role="menuitemradio">自动<span>按地区自动选择</span></button>' +
+        '<button type="button" class="nk-opt" data-m="auto" role="menuitemradio">智选<span>按地区、版本和响应速度选择</span></button>' +
         '<button type="button" class="nk-opt" data-m="cn" role="menuitemradio">线路 1 · 国内<span>' + SITES.cn.desc + '</span></button>' +
         '<button type="button" class="nk-opt" data-m="gh" role="menuitemradio">线路 2 · GitHub<span>' + SITES.gh.desc + '</span></button>' +
         '<div class="nk-foot" id="nkRouteFoot"></div>' +
@@ -258,6 +262,7 @@
       if (!el) return;
       e.stopPropagation();
       var m = el.getAttribute("data-m");
+      routeHint = "";
       writeMode(m);
       state.mode = m;
       panel.hidden = true;
@@ -266,8 +271,8 @@
       // 选「自动」：按当前地区结算，命中另一条才跳；选具体线路：不同就跳
       var want = m === "auto" ? (tzIsCN() ? "cn" : "gh") : m;
       if (want && want !== state.cur) {
-        markHop();
-        location.href = siteUrl(want, { hop: 1, route: m });
+        routeTo(want);
+        paint();
         return;
       }
       paint();

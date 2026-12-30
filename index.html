@@ -2272,7 +2272,7 @@ body:not(.tool-mode) #hubTop{gap:5px}
 #hubTop .logo{width:21vw}
 #hubTop #nkSyncOpen,#hubTop .hero-toolbar .btn{font-size:12px;padding:6px 4px;white-space:nowrap}
 }
-</style><script src="js/route.js?v=r126"></script><style>#laplace .title{background:linear-gradient(108deg,transparent 0 4%,#eaf7ff 4.2% 84%,#d9eeff 84.3% 93%,transparent 93.2%),#d6ebf9;clip-path:polygon(0 2%,100% 2%,96% 14%,99% 14%,94% 85%,98% 85%,94% 99%,0 99%);border-block:3px solid #3564a2}
+</style><script src="js/route.js?v=139"></script><style>#laplace .title{background:linear-gradient(108deg,transparent 0 4%,#eaf7ff 4.2% 84%,#d9eeff 84.3% 93%,transparent 93.2%),#d6ebf9;clip-path:polygon(0 2%,100% 2%,96% 14%,99% 14%,94% 85%,98% 85%,94% 99%,0 99%);border-block:3px solid #3564a2}
 #laplace .title:before{content:"";position:absolute;inset:0;background:radial-gradient(#2f68b429 1px,transparent 1px) 0 0/5px 5px;mask-image:linear-gradient(90deg,transparent 40%,black);pointer-events:none}
 #laplace .title small{letter-spacing:.15em;color:#184581}
 #laplace .title h1{position:relative;letter-spacing:-.02em;text-shadow:1px 2px white,2px 4px #91b9e3}
@@ -2506,10 +2506,12 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
 @media(min-width:680px) and (max-width:879px){body[data-page=power] #gear-current{grid-template-columns:1fr 1fr}}
 @media(max-width:500px){#gear-target .opt-side.solo{grid-template-columns:minmax(0,1fr) 100px}}
 @media(min-width:1240px){.rail:has(details[open]){position:static!important}#result19 #base17 strong{font-size:18px}#result19 #base17 div{padding:12px}}
-</style><link rel="stylesheet" href="ocr/import.css?v=20261230e">
-<script defer src="ocr/import-ui.js?v=20261230g"></script>
-<script defer src="js/tap.js?v=136"></script>
+</style><link rel="stylesheet" href="ocr/import.css?v=139">
+<script defer src="ocr/import-ui.js?v=139"></script>
+<script defer src="js/tap.js?v=139"></script>
 <link rel="stylesheet" href="css/laplace-theme.css?v=137">
+<link rel="stylesheet" href="css/mission.css?v=139">
+<script src="js/mission.js?v=139"></script>
 </head>
 <body data-page="planner">
 <nav class="app-nav" id="appNav" aria-label="功能切换"></nav><header id="hubTop"><a href="https://laplacehub.pages.dev/" aria-label="LaplaceHub 工具站"></a></header>
@@ -2945,7 +2947,7 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
     'small14|2026-11-04': 'TRUE FLAVOR 真味心意',
     'large21|2026-11-18': 'GODDESS FALL 女神陨落',
     'large21map|2026-12-02': 'COINS IN RUSH 金币追逐战',   /* R112：21 天带地图大活动（官方 12-02 04:00 ~ 12-23 03:59） */
-    'large21|2026-12-16': 'ICE DRAGON SAGA 冰龙传奇',
+    'large21map|2026-12-16': 'ICE DRAGON SAGA 冰龙传奇',
     'large21|2026-12-30': 'ARK GUARDIAN 方舟守护者',   /* 官方 12-30 04:00 ~ 01-20 03:59，21 天无地图 */
     'small14|2027-01-06': 'Arcane Archive 秘密档案',
     'small14|2027-01-13': 'SIN EDITOR 罪孽编者',
@@ -4336,6 +4338,9 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
       });
     });
     var available = addRes(base, boxRewards(hours, units, income));
+    // 结算余额仅供本页扣除，保持导出和云端方案结构不变。
+    Object.defineProperty(plan, "balance", {value: C.zeroRes()});
+    RESOURCES.forEach(function (r) { plan.balance[r] = Math.max(0, available[r] - needed[r]); });
     RESOURCES.forEach(function (r) { plan.remaining_shortage[r] = Math.max(0, needed[r] - available[r]); });
     plan.feasible = RESOURCES.every(function (r) { return plan.remaining_shortage[r] <= 1e-9; });
     if (!plan.feasible) {
@@ -5099,6 +5104,7 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
       var t = row.querySelector(".ev-template"), d = row.querySelector(".ev-start");
       if (t && d && t.value && d.value) {
         var it = { template: t.value, start_date: d.value };
+        if (row.dataset.custom) it.custom = true;
         // 结束日覆盖（官方公告口径）：空 = 按模板天数自动推算
         var e2 = row.querySelector(".ev-end");
         if (e2 && e2.value) it.end_date = e2.value;
@@ -5120,6 +5126,7 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
   }
 
   function activityRowEl(a) {
+    if (a.start_date === "2026-12-16" && a.template === "large21" && !a.custom) a.template = "large21map";
     var row = document.createElement("div");
     row.className = "event-row";
     var sel = document.createElement("select");
@@ -5160,6 +5167,13 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
     del.title = "移除该活动"; del.setAttribute("aria-label", "移除该活动");
     del.innerHTML = EV_DEL_SVG;   // 圆形 ghost 按钮 + 细线 ✕（此前是纯文本 ✕ + 内联样式、CSS 里零样式）
     row.appendChild(sel); row.appendChild(dt); row.appendChild(de); row.appendChild(st); row.appendChild(del);
+    if (a.custom) row.dataset.custom = "1";
+    if (!a.custom && EV && EV.activityName(a)) {
+      sel.disabled = dt.disabled = de.disabled = del.disabled = true;
+      del.textContent = "◆";
+      del.title = "预置活动 · 只读";
+      del.setAttribute("aria-label", del.title);
+    }
     updateActivityName(row);
     return row;
   }
@@ -6589,7 +6603,7 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
   }
 
   /* ---------- 计算入口 ---------- */
-  function calculate() {
+  function calculate(localOnly) {
     if ($("f_recorded") && $("f_recorded").dataset.manual !== "1") setVal("f_recorded",todayISO());
     var current = $("f_current");
     var level = Number(val("f_current"));
@@ -6605,6 +6619,7 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
       var snap = buildSnapshot(level);
       // 「每种箱保留 1 个」：计算用保留后的快照（表单与页面显示仍为原始库存）
       var snapCalc = S.applyKeepOneBox(snap);
+      Mission.prepare(snapCalc, BOX_DEFS);
       state.lastSnapshot = snap;
       state.lastResult = S.evaluate(snapCalc);
       $("resultSection").style.display = "";
@@ -6612,7 +6627,9 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
       renderExtra(state.lastResult, snapCalc);
       renderRaw(state.lastResult);
       saveForm();
-      autoSyncAfterCalc();
+      if (localOnly !== true) autoSyncAfterCalc();
+      else if (localStorage.getItem(LS_KEY) !== JSON.stringify(state.form)) throw Error("保存失败");
+      Mission.saved(LS_KEY, calculate, collectForm, manualCosts);
       // 标记可横向滑动的结果表（内容溢出时显示右缘渐隐提示）
       markScrollableTables();
       // 计算结果出现后切到双列布局（结果在右侧）+ hero 与左表单等宽对齐
@@ -6624,7 +6641,9 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
       
       
       rs.dispatchEvent(new Event("nikke:calculated"));
+      return true;
     } catch (e) {
+      if (localOnly === true) throw e;
       alert("计算失败：" + e.message);
     }
   }
@@ -6782,7 +6801,7 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
       syncActivitiesFromRows();
       var tpls = EV ? EV.templateList() : [];
       state.form.activities = state.form.activities || [];
-      state.form.activities.push({ template: tpls.length ? tpls[0].id : "large28", start_date: todayLocal() });
+      state.form.activities.push({ template: tpls.length ? tpls[0].id : "large28", start_date: todayLocal(), custom: true });
       renderActivityRows();
       onFormChange();
     });
@@ -7325,7 +7344,7 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
     { tpl: 'small14', date: '2026-11-04' },
     { tpl: 'large21', date: '2026-11-18' },
     { tpl: 'large21map', date: '2026-12-02' },   /* R112：拆包 EventField 82500 = febg_coinrush_002，带地图，21 天 */
-    { tpl: 'large21', date: '2026-12-16' },
+    { tpl: 'large21map', date: '2026-12-16' },
     { tpl: 'large21', date: '2026-12-30' },      /* 21 天无地图，官方已定 */
     { tpl: 'small14', date: '2027-01-06' },      /* 14 天小活动 */
     { tpl: 'small14', date: '2027-01-13' },      /* 14 天小活动 */
@@ -7346,6 +7365,10 @@ body[data-page=power] #gear-current{grid-template-columns:repeat(2,minmax(0,1fr)
     }
     Array.prototype.forEach.call(document.querySelectorAll('#eventRows .event-row'), function (row, i) {
       var s = SEED_EVENTS[i]; if (!s) return;
+      delete row.dataset.custom;
+      row.querySelectorAll('input,select,button').forEach(function(el){el.disabled=true;});
+      var lock = row.querySelector('.ev-del');
+      lock.textContent = '◆'; lock.title = '预置活动 · 只读'; lock.setAttribute('aria-label',lock.title);
       var sel = row.querySelector('.ev-template');
       if (sel && sel.value !== s.tpl) {
         sel.value = s.tpl;
@@ -8833,7 +8856,10 @@ function lightResult(box,result,snap,ui){
  root.querySelectorAll('.scenario').forEach((b,i)=>b.setAttribute('aria-pressed',i===day));
  const projected=future.projected_snapshot;
  const metrics=[[day?'开放日期':'数据日期',dates[day]],['基地等级','Lv. '+(day?snap.future_base_level:snap.base_level)]];
- if(day)metrics.push(['模拟室扫荡',(projected.simulation_boxes||0)+' 盒'],['月卡补给',(future.monthly_card_boxes||0)+' 箱']);
+ if(day){
+ if(projected.simulation_boxes>0)metrics.push(['模拟室扫荡',projected.simulation_boxes+' 盒']);
+ if(future.monthly_card_boxes>0)metrics.push(['月卡补给',future.monthly_card_boxes+' 箱']);
+ }
  else metrics.push(['不开箱','Lv. '+result.bare.level],['仅固定箱','Lv. '+result.fixed.level],['不开箱至 '+result.no_box.target+' 级',Number.isFinite(result.no_box.days)?result.no_box.days.toFixed(1)+' 天':'无法达到']);
  basis.innerHTML=metrics.map(([label,value])=>'<span>'+label+'<b>'+value+'</b></span>').join('');
  const nav=one('.choices',root);
@@ -8875,7 +8901,11 @@ function lightResult(box,result,snap,ui){
  }
  if(fixed)host.append(ui.fixedPlanTable(p.fixed_used));
  }
- if(plan.feasible)showPlan(active,plan);
+ if(plan.feasible){
+ showPlan(active,plan);
+ if(day)active.append(Object.assign(document.createElement('p'),{className:'rules',textContent:'预测含未领取收益。领取后更新库存，再按当前库存扣除。'}));
+ else Mission.offer(active,snap,plan,goal);
+ }
  else{
  const gap=ui.gapTable(plan),table=one('table',gap);
  table.classList.add('shortfall');
@@ -8911,7 +8941,7 @@ function lightResult(box,result,snap,ui){
  draw();one('[data-tab="tabResult"]').click();
 }
 startLight();
-</script><script>window.localToolList={"schemaVersion":1,"updatedAt":"2026-12-30","_note":"viewId 必须与 css/style.css 中各工具容器选择器一致（#appPlanner / #appModStats / #appAvatarFrame / #appRerollStats / #appCombatPowerBeta）。外壳默认按 app_<id> 生成容器 id，与 CSS 不符会导致容器拿不到样式——典型症状是头像预览的全屏 flex 布局失效、iframe 退回默认 150px 高。","tools":[{"id":"planner","name":"资源规划计算器","icon":"assets/nav_planner.webp","type":"web","entry":null,"viewId":"appPlanner","inline":true,"version":"1.0.0","order":10,"enabled":true,"sync":{"enabled":true,"storage":"localStorage","key":"nikke_planner_form_v1"}},{"id":"mod_stats","name":"定制模组统计","icon":"assets/nav_modstats.webp","type":"web","entry":"mod_stats.html?v=r136","viewId":"appModStats","frameId":"modStatsFrame","version":"1.0.0","order":20,"enabled":true,"sync":{"enabled":true,"storage":"localStorage","key":"nikke_mod_stats_v3"}},{"id":"avatar","name":"头像与称号","icon":"assets/tab_avatar.png","type":"web","entry":"avatar/index.html?v=r126","viewId":"appAvatarFrame","frameId":"avatarFrame","fullscreen":true,"version":"1.0.0","order":30,"enabled":true,"sync":{"enabled":false,"storage":"none"}},{"id":"reroll","name":"洗词条计算器","icon":"assets/nav_reroll.webp","type":"web","entry":"reroll_calculator.html","viewId":"appRerollStats","frameId":"rerollStatsFrame","version":"1.0.0","order":40,"enabled":true,"sync":{"enabled":true,"storage":"localStorage","key":"nikke_reroll_state_v1"}},{"id":"combat_power_beta","name":"战力与洗练","icon":"assets/nav_combatpower.webp","type":"web","entry":"combat_power_beta/index.html?v=r126","viewId":"appCombatPowerBeta","frameId":"combatPowerBetaFrame","version":"1.0.1","order":50,"enabled":true,"sync":{"enabled":true,"storage":"localStorage","key":"nikke_power_calc_v2"}}]}</script><script src="assets/js/vendor/lz-string.min.js"></script><script src="assets/js/vendor/qrcode.min.js"></script><script src="assets/js/supabase.min.js"></script><script src="js/sync.js?v=136"></script><script src="js/shell.js?v=r126"></script><script>
+</script><script>window.localToolList={"schemaVersion":1,"updatedAt":"2026-12-30","_note":"viewId 必须与 css/style.css 中各工具容器选择器一致（#appPlanner / #appModStats / #appAvatarFrame / #appRerollStats / #appCombatPowerBeta）。外壳默认按 app_<id> 生成容器 id，与 CSS 不符会导致容器拿不到样式——典型症状是头像预览的全屏 flex 布局失效、iframe 退回默认 150px 高。","tools":[{"id":"planner","name":"资源规划计算器","icon":"assets/nav_planner.webp","type":"web","entry":null,"viewId":"appPlanner","inline":true,"version":"1.0.0","order":10,"enabled":true,"sync":{"enabled":true,"storage":"localStorage","key":"nikke_planner_form_v1"}},{"id":"mod_stats","name":"定制模组统计","icon":"assets/nav_modstats.webp","type":"web","entry":"mod_stats.html?v=r136","viewId":"appModStats","frameId":"modStatsFrame","version":"1.0.0","order":20,"enabled":true,"sync":{"enabled":true,"storage":"localStorage","key":"nikke_mod_stats_v3"}},{"id":"avatar","name":"头像与称号","icon":"assets/tab_avatar.png","type":"web","entry":"avatar/index.html?v=r126","viewId":"appAvatarFrame","frameId":"avatarFrame","fullscreen":true,"version":"1.0.0","order":30,"enabled":true,"sync":{"enabled":false,"storage":"none"}},{"id":"reroll","name":"洗词条计算器","icon":"assets/nav_reroll.webp","type":"web","entry":"reroll_calculator.html","viewId":"appRerollStats","frameId":"rerollStatsFrame","version":"1.0.0","order":40,"enabled":true,"sync":{"enabled":true,"storage":"localStorage","key":"nikke_reroll_state_v1"}},{"id":"combat_power_beta","name":"战力与洗练","icon":"assets/nav_combatpower.webp","type":"web","entry":"combat_power_beta/index.html?v=r126","viewId":"appCombatPowerBeta","frameId":"combatPowerBetaFrame","version":"1.0.1","order":50,"enabled":true,"sync":{"enabled":true,"storage":"localStorage","key":"nikke_power_calc_v2"}}]}</script><script src="assets/js/vendor/lz-string.min.js"></script><script src="assets/js/vendor/qrcode.min.js"></script><script src="assets/js/supabase.min.js"></script><script src="js/sync.js?v=139"></script><script src="js/shell.js?v=r126"></script><script>
 (()=>{
  const update=()=>{
   const frame=document.getElementById('modStatsFrame');

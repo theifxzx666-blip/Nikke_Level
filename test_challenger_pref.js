@@ -255,7 +255,9 @@ function replay(s, p, label) {
     [1, 2, { 芯尘: 1 }], [0, 2, {}], [1, 0, { 信用点: 1 }],
   ], "474→475 只开一挑战者芯尘和一30天信用点");
   replay(s, p, "474→475 挑战者方案");
-  eq(global.NikkeScenarios.planForTarget(s, 475, "now"), p, "474→475 场景入口与分配器一致");
+  const settled = global.NikkeScenarios.planForTarget(s, 475, "now");
+  eq(settled, p, "474→475 场景入口与分配器一致");
+  eq(settled.balance, res(6925856 + 30 * 57240 - 7441016, 0, 0), "结算保留开箱溢出，定量芯尘恰好用完");
   for (const n of [100, 101]) {
     s.selectable_boxes = [ark(n), growth(n), challenger(3)];
     const q = solve(s);

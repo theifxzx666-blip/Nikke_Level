@@ -282,6 +282,7 @@
       var t = row.querySelector(".ev-template"), d = row.querySelector(".ev-start");
       if (t && d && t.value && d.value) {
         var it = { template: t.value, start_date: d.value };
+        if (row.dataset.custom) it.custom = true;
         // 结束日覆盖（官方公告口径）：空 = 按模板天数自动推算
         var e2 = row.querySelector(".ev-end");
         if (e2 && e2.value) it.end_date = e2.value;
@@ -303,6 +304,7 @@
   }
 
   function activityRowEl(a) {
+    if (a.start_date === "2026-12-16" && a.template === "large21" && !a.custom) a.template = "large21map";
     var row = document.createElement("div");
     row.className = "event-row";
     var sel = document.createElement("select");
@@ -343,6 +345,13 @@
     del.title = "移除该活动"; del.setAttribute("aria-label", "移除该活动");
     del.innerHTML = EV_DEL_SVG;   // 圆形 ghost 按钮 + 细线 ✕（此前是纯文本 ✕ + 内联样式、CSS 里零样式）
     row.appendChild(sel); row.appendChild(dt); row.appendChild(de); row.appendChild(st); row.appendChild(del);
+    if (a.custom) row.dataset.custom = "1";
+    if (!a.custom && EV && EV.activityName(a)) {
+      sel.disabled = dt.disabled = de.disabled = del.disabled = true;
+      del.textContent = "◆";
+      del.title = "预置活动 · 只读";
+      del.setAttribute("aria-label", del.title);
+    }
     updateActivityName(row);
     return row;
   }
@@ -1066,6 +1075,7 @@
 
     // 2. 省流版结论（全箱梭哈口径）
     box.appendChild(renderSummary(result, snap));
+    Mission.offer(box,snap,S.planForTarget(snap,result.selectable.level,"now"),result.selectable.level);
 
     // 3. 达成目标方案（按目标，样式参考省流版，独立区块）
     box.appendChild(renderTargetPlans(result, snap));
@@ -1120,6 +1130,7 @@
       /* ① 现状可达：直接给方案，不摆诊断 */
       if (nowOk) {
         pushDetail(b, np.target);
+        window.Mission?.offer(b,snap,np.target,t.lv);
         wrap.appendChild(b);
         return;
       }
@@ -1770,7 +1781,7 @@
   }
 
   /* ---------- 计算入口 ---------- */
-  function calculate() {
+  function calculate(localOnly) {
     var current = $("f_current");
     var level = Number(val("f_current"));
     if (!Number.isSafeInteger(level) || level < 1) {
@@ -1785,6 +1796,7 @@
       var snap = buildSnapshot(level);
       // 「每种箱保留 1 个」：计算用保留后的快照（表单与页面显示仍为原始库存）
       var snapCalc = S.applyKeepOneBox(snap);
+      Mission.prepare(snapCalc, BOX_DEFS);
       state.lastSnapshot = snap;
       state.lastResult = S.evaluate(snapCalc);
       $("resultSection").style.display = "";
@@ -1792,7 +1804,9 @@
       renderExtra(state.lastResult, snapCalc);
       renderRaw(state.lastResult);
       saveForm();
-      autoSyncAfterCalc();
+      if (localOnly !== true) autoSyncAfterCalc();
+      else if (localStorage.getItem(LS_KEY) !== JSON.stringify(state.form)) throw Error("保存失败");
+      Mission.saved(LS_KEY, calculate, collectForm, manualCosts);
       // 标记可横向滑动的结果表（内容溢出时显示右缘渐隐提示）
       markScrollableTables();
       // 计算结果出现后切到双列布局（结果在右侧）+ hero 与左表单等宽对齐
@@ -1804,7 +1818,9 @@
       rs.scrollIntoView({ behavior: "smooth", block: "start" });
       tip("计算完成");
       rs.dispatchEvent(new Event("nikke:calculated"));
+      return true;
     } catch (e) {
+      if (localOnly === true) throw e;
       alert("计算失败：" + e.message);
     }
   }
@@ -1960,7 +1976,7 @@
       syncActivitiesFromRows();
       var tpls = EV ? EV.templateList() : [];
       state.form.activities = state.form.activities || [];
-      state.form.activities.push({ template: tpls.length ? tpls[0].id : "large28", start_date: todayLocal() });
+      state.form.activities.push({ template: tpls.length ? tpls[0].id : "large28", start_date: todayLocal(), custom: true });
       renderActivityRows();
       onFormChange();
     });
@@ -2155,6 +2171,7 @@
       })
       .then(loadEventTemplates)
       .then(function () {
+        if (!state.form.activities?.length && EV) state.form.activities = EV.presets();
         renderForm();
         bindEvents();
         /* OCR batches use the existing local save once, then verify persisted values. */

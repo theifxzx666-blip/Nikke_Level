@@ -15,11 +15,13 @@
 <link rel="stylesheet" href="css/style.css?v=136">
 <link rel="stylesheet" href="css/mobile.css?v=136">
 <!-- 双线路访问：必须放在 head —— 首屏渲染前同步判定并跳转，用户只看到目标页一次加载 -->
-<script src="js/route.js?v=20261127c"></script>
-<link rel="stylesheet" href="ocr/import.css?v=20261230e">
-<script defer src="ocr/import-ui.js?v=20261230g"></script>
-<script defer src="js/tap.js?v=136"></script>
+<script src="js/route.js?v=139"></script>
+<link rel="stylesheet" href="ocr/import.css?v=139">
+<script defer src="ocr/import-ui.js?v=139"></script>
+<script defer src="js/tap.js?v=139"></script>
 <link rel="stylesheet" href="css/laplace-theme.css?v=137">
+<link rel="stylesheet" href="css/mission.css?v=139">
+<script src="js/mission.js?v=139"></script>
 </head>
 <body class="m-body">
 
@@ -252,13 +254,13 @@
 <!-- 其余工具的视图容器由 js/shell.js 从 tools.json 动态创建 -->
 
 <script src="js/core.js?v=20261227b"></script>
-<script src="js/events.js?v=137"></script>
+<script src="js/events.js?v=139"></script>
 <script src="js/outpost.js?v=20261124a"></script>
 <script src="js/boxes.js?v=20261227e"></script>
-<script src="js/scenarios.js?v=20261227e"></script>
+<script src="js/scenarios.js?v=139"></script>
 <script src="assets/js/vendor/lz-string.min.js?v=20260923b"></script>
 <script src="assets/js/vendor/qrcode.min.js?v=20260923b"></script>
-<script src="js/app.js?v=138"></script>
+<script src="js/app.js?v=139"></script>
 <!-- 顶层功能切换沿用桌面版外壳脚本（tools.json 驱动）；移动版只把导航用 CSS 固定到屏幕底部 -->
 <script src="js/shell.js?v=20261009b"></script>
 <script>
@@ -267,7 +269,7 @@
    sync.js 的 init() 自带 readyState 判断（否则会永远等不到 DOMContentLoaded），延后加载同样能完成初始化；
    mod_stats 子页在加载完成后仍可通过父页 __nikkeSync 打开云同步。 */
 window.addEventListener("load", function () {
-  ["assets/js/supabase.min.js?v=20260920e", "js/sync.js?v=136"].forEach(function (src) {
+  ["assets/js/supabase.min.js?v=20260920e", "js/sync.js?v=139"].forEach(function (src) {
     var s = document.createElement("script");
     s.src = src;
     s.async = false; /* 保持先后顺序：supabase 必须先于 sync.js */

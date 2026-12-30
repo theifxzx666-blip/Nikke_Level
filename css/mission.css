@@ -1,0 +1,39 @@
+#formSection :is(input:not([type=checkbox],[type=radio]),select,textarea),#tapCard input,#ocrDialog :is(input,select){
+ font-family:"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif!important;font-weight:650!important;color:#102f60!important;-webkit-text-fill-color:#102f60;opacity:1;font-variant-numeric:tabular-nums
+}
+.nk-compare{background:#edf5ff;color:#12396e;border-left:4px solid #ffcf24;padding:8px;font:600 13px/1.8 system-ui}
+#ocrNotice b{display:inline-flex;gap:3px;align-items:center;font-size:13px;margin:5px 8px 0 0}
+#ocrNotice img{width:26px;height:26px;object-fit:contain}
+#formSection input::placeholder{color:#526b90;-webkit-text-fill-color:#526b90;font-weight:500}
+#formSection .event-row :disabled{cursor:default;background-color:#eaf3ff}
+#formSection .ev-del:disabled{color:#235bb7}
+#ocrDialog header small{display:block;font:bold 12px/1.5 system-ui;color:#ffeb92}
+#ocrDialog .ocr-row{grid-template-columns:44px 72px minmax(0,1fr);cursor:pointer}
+#ocrDialog .ocr-row .ocr-check{width:44px;align-self:stretch;min-height:48px;align-items:center;margin:0}
+#ocrDialog .ocr-check input[type=checkbox],#tapCard #tapAuto{
+ appearance:none!important;display:grid;place-content:center;width:24px;height:24px;border:2px solid #154996;background:white;border-radius:6px;box-shadow:1px 2px #163763;cursor:pointer
+}
+#ocrDialog .ocr-check input:checked,#tapCard #tapAuto:checked{background:#ffda36}
+#ocrDialog .ocr-check input:checked:after,#tapCard #tapAuto:checked:after{content:"";width:12px;height:6px;border:solid #102f60;border-width:0 0 3px 3px;transform:rotate(-45deg) translateY(-2px)}
+#ocrDialog .ocr-bar button:first-child{background:#ffdc47}
+#ocrDialog .ocr-diff h3,#tapCard article h3{grid-column:1/-1;margin:8px 0 0;padding:5px 10px;border-left:6px solid #ffda36;color:white;background:linear-gradient(110deg,#104194,#1773e9);font:bold italic 15px system-ui}
+#ocrDialog .ocr-diff p{display:flex;align-items:center;gap:8px;margin:0;padding:8px 2px;flex-wrap:wrap}
+#ocrDialog .ocr-diff img{width:34px;height:34px;object-fit:contain}
+#ocrDialog .ocr-diff del{margin-left:auto;color:#536888}
+#ocrDialog .ocr-diff b{color:#084da9;overflow-wrap:anywhere}
+.mission-dialog,.mission-receipt{box-sizing:border-box;border:2px solid #0c3268;border-radius:14px;background:#f2f8ff;color:#102f60;font:600 15px/1.65 system-ui;box-shadow:3px 4px #102f60}
+.mission-dialog{padding:0;width:min(440px,94vw);max-height:88dvh}
+.mission-dialog::backdrop{background:#091d43a8}
+.mission-dialog header,.mission-receipt{display:flex;align-items:center;gap:10px;padding:10px 14px;background:radial-gradient(#fff3 1px,transparent 1px) 0 0/6px 6px,#1455be;color:white;border-bottom:4px solid #ffda36;font:bold italic 19px system-ui}
+.mission-dialog header img{width:54px;height:54px;object-fit:contain}
+.mission-dialog section,.mission-dialog>p{margin:14px;white-space:pre-line;overflow-wrap:anywhere}
+.mission-dialog section div,.mission-dialog footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:7px;border-bottom:1px dashed #a8c1e8}
+.mission-dialog section b{color:#064bb0}
+.mission-dialog footer{position:sticky;bottom:0;background:white;padding:12px}
+.mission-dialog button,body .mission-spend,.mission-receipt button{cursor:pointer;color:#0d3062;background:#ffda36;border:2px solid #10346a;border-radius:9px;box-shadow:2px 3px #0e3366;padding:9px 14px;font:800 15px/1.4 system-ui;min-height:44px}
+.mission-dialog footer button:first-child{background:#edf5ff}
+body .mission-spend::before{content:"";display:inline-block;background:url(../assets/mission-139.svg) center/contain no-repeat;width:22px;height:22px;vertical-align:middle;margin-right:5px}
+body .mission-spend{margin:16px 0 8px;width:100%}
+.mission-receipt{margin:8px 0 16px;font-size:14px;flex-wrap:wrap}
+.report .basis{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))!important}
+@media(max-width:480px){#ocrDialog .ocr-row{grid-template-columns:44px 60px minmax(0,1fr);gap:4px;padding:6px}#ocrDialog .ocr-crop-button{max-width:60px}}

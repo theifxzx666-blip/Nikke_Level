@@ -175,6 +175,9 @@
       });
     });
     var available = addRes(base, boxRewards(hours, units, income));
+    // 结算余额仅供本页扣除，保持导出和云端方案结构不变。
+    Object.defineProperty(plan, "balance", {value: C.zeroRes()});
+    RESOURCES.forEach(function (r) { plan.balance[r] = Math.max(0, available[r] - needed[r]); });
     RESOURCES.forEach(function (r) { plan.remaining_shortage[r] = Math.max(0, needed[r] - available[r]); });
     plan.feasible = RESOURCES.every(function (r) { return plan.remaining_shortage[r] <= 1e-9; });
     if (!plan.feasible) {

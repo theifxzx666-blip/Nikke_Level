@@ -10,6 +10,7 @@
   function step(n){
     dialog.dataset.step=n;dialog.querySelector('.ocr-files').open=n===1;dialog.scrollTop=0;
     dialog.querySelector('h2').textContent=['截图导入','道具核对','确认填入'][n-1];
+    dialog.querySelector('header small').textContent=['鸟宝宝，亮出你的物资！','英雄检查！黄标也要看仔细哦！','确认数量，出击前再检查一次！'][n-1];
     dialog.querySelector('header img').src=new URL('hero-'+[0,2,13][n-1]+'.png',base);
     dialog.querySelectorAll('.ocr-steps span').forEach((el,i)=>el.classList.toggle('active',i===n-1));
   }
@@ -217,7 +218,10 @@
       summary.append(tags);
       controls.prepend(summary);
       inputs.addEventListener('input',refresh);inputs.addEventListener('change',refresh);refresh();
-      checkLabel.replaceChildren(check);row.append(checkLabel,figure,controls);list.append(row);
+      checkLabel.replaceChildren(check);row.addEventListener('click',e=>{
+        if(!e.target.closest('label,button,input,select,details,textarea,a')&&!window.getSelection()?.toString())check.click();
+      });
+      row.append(checkLabel,figure,controls);list.append(row);
     }
     refreshDuplicates();
   }
@@ -300,7 +304,18 @@
       }
       const before=snapshot(map), diff=dialog.querySelector('[data-diff]');diff.replaceChildren();
       diff.append(make('strong','确认后填入 '+changes.length+' 项，其余 '+(map.size-changes.length)+' 项保持原值'));
-      for(const c of changes)diff.append(make('p',c.label+(c.progress?'':c.hours?' · '+c.hours+'小时':c.special?' · 库存':' · 持有量')+'：'+(before[c.key]||'空')+' → '+c.value));
+      const icons={bare_credit:'res_credit',bare_battle:'res_battle',bare_dust:'res_dust',ark:'mbox_ark',growth:'mbox_30d',challenger:'mbox_challenger','芯尘盒':'box_core_dust','信用点盒':'box_credit','成长套组':'box_growth','战斗数据辑盒':'box_battle'};
+      const sections=new Map();
+      for(const c of changes){
+        const group=c.progress?'战役与同步器':c.special?'自选箱':c.hours?'小时箱':'持有资源';
+        if(!sections.has(group)){
+          const section=make('section');section.append(make('h3',group));sections.set(group,section);diff.append(section);
+        }
+        const row=make('p'),img=make('img'),src=window.__NK_ICONS__?.[icons[c.key]||icons[c.label]||'nav_planner'];
+        img.alt='';img.src=src||new URL('hero-1.png',base);
+        row.append(img,make('span',c.label+(c.hours?' · '+c.hours+'h':'')),make('del',before[c.key]||'空'),make('b','→ '+c.value));
+        sections.get(group).append(row);
+      }
       step(3);preview={changes,before};applyButton.disabled=false;message('请检查下方变化，再确认填入');
 
     }catch(error){locateError(error);}
@@ -313,7 +328,12 @@
       for(const c of preview.changes)put(map,c,c.value);
       try{commit(map);}catch(error){for(const c of preview.changes)put(map,c,before[c.key]);try{commit(map);}catch(rollbackError){throw Error(error.message+'；本地保存恢复失败，请检查存储空间并重新保存表单');}throw error;}
       undo=preview.changes.map(c=>({...c,old:before[c.key]}));undoButton.disabled=false;
+      const summary=[...dialog.querySelectorAll('[data-diff] section')].map(section=>{
+        const chip=make('b',section.querySelector('h3').textContent+' × '+section.querySelectorAll('p').length);
+        chip.prepend(section.querySelector('img').cloneNode());return chip;
+      });
       const changed=undo.length;invalidate();dialog.close();notify('✓ 导入成功，已填入并保存 '+changed+' 项。');
+      noticeText.append(make('br'),...summary);
     }catch(error){message(error.message,true);}
   }
   function undoImport() {
@@ -331,7 +351,7 @@
   let rulesPromise;
   function rules() {
     if(window.NikkeImportModel)return Promise.resolve();
-    if(!rulesPromise)rulesPromise=new Promise((resolve,reject)=>{const s=make('script');s.src=new URL('model.js?v=20261230f',base);s.onload=resolve;s.onerror=()=>{rulesPromise=null;s.remove();reject(Error('识图组件加载失败，请重试'));};document.head.append(s);});
+    if(!rulesPromise)rulesPromise=new Promise((resolve,reject)=>{const s=make('script');s.src=new URL('model.js?v=139',base);s.onload=resolve;s.onerror=()=>{rulesPromise=null;s.remove();reject(Error('识图组件加载失败，请重试'));};document.head.append(s);});
     return rulesPromise;
   }
   async function open() {
@@ -340,7 +360,7 @@
   }
   function buildDialog() {
     dialog=make('dialog');dialog.id='ocrDialog';dialog.setAttribute('aria-labelledby','ocrTitle');
-    const head=make('header');const title=make('h2','截图导入 · 测试版');title.id='ocrTitle';head.append(hero(0),title,button('关闭',()=>dialog.close()));
+    const head=make('header');const title=make('h2','截图导入 · 测试版');title.id='ocrTitle';const banner=make('div');banner.append(title,make('small'));head.append(hero(0),banner,button('关闭',()=>dialog.close()));
     const steps=make('div',null,'ocr-steps');
     ['01  选图','02  核对','03  填入'].forEach(t=>steps.append(make('span',t)));
     const intro=make('div',null,'ocr-intro');
@@ -381,7 +401,19 @@
       message('已新增勾选 '+ids.size+' 项，低置信度和冲突项请手动核对。');
     });selectAllButton.dataset.selectTrusted='';selectAllButton.disabled=true;
     clearButton=button('取消全选',()=>{for(const c of candidates)c.selected=false;invalidate();refreshDuplicates();message('已取消全部勾选');});clearButton.dataset.clearSelection='';clearButton.disabled=true;
-    bar.append(selectAllButton,clearButton,button('重新选图',()=>fileInput.click()));
+    const review=button('选中可填项',()=>{
+      const visible=candidates.filter(c=>filter.checked||c.likely||c.selected);
+      const conflicts=NikkeImportModel.observations(candidates);
+      const ids=new Set(NikkeImportModel.bulk(visible,true).filter(id=>{
+        const c=visible.find(item=>item.id===id);
+        return !conflicts.get(NikkeImportModel.target(c))?.conflict;
+      }));
+      let added=0;
+      for(const c of visible)if(ids.has(c.id)){c.selected=true;added++}
+      invalidate();refreshDuplicates();
+      message('新增 '+added+' 项，含待核对读数。冲突、缺值和未定箱型已跳过，请对照原图。');
+    });
+    bar.append(review,selectAllButton,clearButton,button('重新选图',()=>fileInput.click()));
     const batch=make('details',null,'ocr-files');batch.append(make('summary','截图详情'),batchList);
     const options=make('div',null,'ocr-options');options.append(filterLabel,original,batch);
     dialog.append(head,steps,tools,intro,status,bar,count,options,list,diff,footer);document.body.append(dialog);
