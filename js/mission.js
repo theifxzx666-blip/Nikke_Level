@@ -30,7 +30,7 @@ window.Mission=(()=>{
         <div class="hero-head"><strong>拉普拉斯通信</strong><button class="hero-fold" type="button">收至侧边</button><button class="hero-close" type="button" aria-label="关闭助手面板">×</button></div>
         <div class="hero-stack"></div>
         <details class="hero-tips"><summary>英雄小课堂 · 怎么撤销？</summary>
-          <p>鸟宝宝，截图填错了？点「撤销本次填入」，我会把原来的数值放回去！改过的字段会受到保护。</p>
+          <p>小伙子，截图填错了？点「撤销本次填入」，我会把原来的数值放回去！改过的字段会受到保护。</p>
           <p>扣错箱子就点「撤销本次扣除」。记得在再次编辑、重算或离开页面前行动！</p>
         </details>
       </div>

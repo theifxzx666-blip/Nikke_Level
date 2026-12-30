@@ -10,7 +10,7 @@
   function step(n){
     dialog.dataset.step=n;dialog.querySelector('.ocr-files').open=n===1;dialog.scrollTop=0;
     dialog.querySelector('h2').textContent=['截图导入','道具核对','确认填入'][n-1];
-    dialog.querySelector('header small').textContent=['鸟宝宝，亮出你的物资！','英雄检查！黄标也要看仔细哦！','确认数量，出击前再检查一次！'][n-1];
+    dialog.querySelector('header small').textContent=['小伙子，亮出你的物资！','英雄检查！黄标也要看仔细哦！','确认数量，出击前再检查一次！'][n-1];
     dialog.querySelector('header img').src=new URL('hero-'+[0,2,13][n-1]+'.png',base);
     dialog.querySelectorAll('.ocr-steps span').forEach((el,i)=>el.classList.toggle('active',i===n-1));
   }
@@ -18,7 +18,7 @@
   function notify(text,error) {
     noticeText.textContent=text;notice.classList.toggle('ocr-error',!!error);
     noticeUndo.hidden=!undo;
-    const line=error?'鸟宝宝，数据变了！点我核对一下。':undo?'侦察完毕！已填入 '+undo.length+' 项，点我查看或撤销！':'撤销成功！物资已恢复原样！';
+    const line=error?'小伙子，数据变了！点我核对一下。':undo?'侦察完毕！已填入 '+undo.length+' 项，点我查看或撤销！':'撤销成功！物资已恢复原样！';
     Mission.notifyImport(notice,line);
   }
   function fields() {
