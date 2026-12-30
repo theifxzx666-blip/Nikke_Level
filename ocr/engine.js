@@ -244,6 +244,16 @@
     var base = opts.base || './';
     ort.env.wasm.numThreads = 1;             // 单线程，免 COOP/COEP
     ort.env.wasm.wasmPaths = base;
+    // wasm 预压缩（CF Pages 25 MiB 单文件上限）：原始 wasm 直接走原逻辑，gzip 时浏览器原生解压
+    var wasmResp = await fetch(base + 'ort-wasm-simd-threaded.jsep.wasm');
+    if (!wasmResp.ok) throw new Error('wasm 加载失败: ' + wasmResp.status);
+    var wasmBuf = await wasmResp.arrayBuffer();
+    if (wasmBuf.byteLength > 2 && new DataView(wasmBuf).getUint16(0, true) === 0x8b1f) {
+      wasmBuf = await new Response(
+        new Blob([wasmBuf]).stream().pipeThrough(new DecompressionStream('gzip'))
+      ).arrayBuffer();
+    }
+    ort.env.wasm.wasmBinary = wasmBuf;
     var t0 = Date.now();
     var detP = base + '../models/' + (opts.det || 'PP-OCRv6_det_tiny.onnx');
     var recP = base + '../models/' + (opts.rec || 'PP-OCRv6_rec_tiny.onnx');
